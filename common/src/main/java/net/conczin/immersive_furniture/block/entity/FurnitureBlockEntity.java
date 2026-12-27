@@ -1,6 +1,5 @@
 package net.conczin.immersive_furniture.block.entity;
 
-import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.conczin.immersive_furniture.item.FurnitureItem;
@@ -23,9 +22,12 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.function.Supplier;
+
 public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implements Container, MenuProvider {
     private String hash;
     private FurnitureData data;
+    private boolean compact;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(81, ItemStack.EMPTY);
 
@@ -54,25 +56,35 @@ public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implement
 
         ContainerHelper.saveAllItems(tag, this.items);
 
-        if (this.data != null) {
-            if (Config.getInstance().saveAsHash) {
-                FurnitureDataManager.saveHashData(this.data);
-                tag.putString(FurnitureItem.FURNITURE_HASH, this.data.getHash());
+        // A full save needs the data behind a not yet resolved hash
+        FurnitureData data = compact ? this.data : getData();
+        if (data != null) {
+            if (compact) {
+                FurnitureDataManager.saveHashData(data);
+                tag.putString(FurnitureItem.FURNITURE_HASH, data.getHash());
             } else {
-                tag.put(FurnitureItem.FURNITURE, this.data.toTag());
+                tag.put(FurnitureItem.FURNITURE, data.toTag());
             }
         } else if (hash != null) {
             tag.putString(FurnitureItem.FURNITURE_HASH, hash);
         }
     }
 
-    public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
+    /**
+     * Saves only the furniture hash, for readers which can resolve it: this world's chunks and connected clients.
+     */
+    public CompoundTag saveCompact(Supplier<CompoundTag> save) {
+        compact = true;
+        try {
+            return save.get();
+        } finally {
+            compact = false;
+        }
     }
 
     @Override
     public CompoundTag getUpdateTag() {
-        return this.saveWithoutMetadata();
+        return saveCompact(this::saveWithoutMetadata);
     }
 
     public FurnitureData getData() {

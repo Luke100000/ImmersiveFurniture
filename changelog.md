@@ -1,8 +1,9 @@
-# 0.5.1
+# 0.6.0
 
 * Better handling of 404 furniture
 * Fixed 32px and 128px texture pack getting rejected
 * Fixed beds not working as respawn points
+* Mods exporting furniture as block now tend to work more reliably
 
 # 0.5.0
 
@@ -184,14 +185,3 @@
 # 0.0.1
 
 Initial release
-
-# TODO
-
-* Blockbench/JSON block and item model import
-* Datapack support
-* On flat elements (sprites mostly) the direction is picked oddly
-
-## Backend
-
-* Non latin search not searching
-* Filter likes button and config
