@@ -38,11 +38,13 @@ public class FurnitureDataManager {
     public static void setWorldRoot(Path worldPath) {
         worldRoot = worldPath.resolve("immersive_furniture").normalize();
         alreadySaved.clear();
+        FurnitureRegistry.INSTANCE.clear();
     }
 
     public static void setWorldRoot() {
         worldRoot = gameRoot;
         alreadySaved.clear();
+        FurnitureRegistry.INSTANCE.clear();
     }
 
     private static File getFile(ResourceLocation id) {

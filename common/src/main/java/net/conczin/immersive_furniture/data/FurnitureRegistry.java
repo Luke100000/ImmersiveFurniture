@@ -15,6 +15,11 @@ public class FurnitureRegistry {
     public Map<Integer, String> identifierToHash = new ConcurrentHashMap<>();
     public Map<String, Integer> hashToIdentifier = new ConcurrentHashMap<>();
 
+    public void clear() {
+        identifierToHash.clear();
+        hashToIdentifier.clear();
+    }
+
     public static String resolve(int identifier) {
         return INSTANCE.identifierToHash.get(identifier);
     }
