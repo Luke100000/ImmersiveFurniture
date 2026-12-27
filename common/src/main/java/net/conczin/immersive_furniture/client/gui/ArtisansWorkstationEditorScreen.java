@@ -13,7 +13,6 @@ import net.conczin.immersive_furniture.client.model.DynamicAtlas;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
-import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -307,15 +306,6 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 normal2 = global;
             }
 
-            Vector3f fNormal = new Vector3f(normal);
-            Vector3f fNormal2 = new Vector3f(normal2);
-
-            // Rotate by actual axis
-            ModelUtils.rotate(fNormal, draggingContext.element.axis, -draggingContext.element.rotation);
-            ModelUtils.rotate(fNormal, draggingContext.element.axis, draggingContext.element.rotation);
-            ModelUtils.rotate(fNormal2, draggingContext.element.axis, -draggingContext.element.rotation);
-            ModelUtils.rotate(fNormal2, draggingContext.element.axis, draggingContext.element.rotation);
-
             for (FurnitureData.Element element : selectedElements) {
                 if (!draggingContext.originalFrom.containsKey(element)) continue;
 
@@ -323,21 +313,21 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 Vector3f originalTo = draggingContext.originalTo.get(element);
 
                 if (draggingContext.direction == Direction.DOWN || draggingContext.direction == Direction.WEST || draggingContext.direction == Direction.NORTH) {
-                    element.from.x = Math.min(element.to.x, originalFrom.x + fNormal.x);
-                    element.from.y = Math.min(element.to.y, originalFrom.y + fNormal.y);
-                    element.from.z = Math.min(element.to.z, originalFrom.z + fNormal.z);
+                    element.from.x = Math.min(element.to.x, originalFrom.x + normal.x);
+                    element.from.y = Math.min(element.to.y, originalFrom.y + normal.y);
+                    element.from.z = Math.min(element.to.z, originalFrom.z + normal.z);
 
-                    element.to.x = Math.max(element.from.x, originalTo.x + fNormal2.x);
-                    element.to.y = Math.max(element.from.y, originalTo.y + fNormal2.y);
-                    element.to.z = Math.max(element.from.z, originalTo.z + fNormal2.z);
+                    element.to.x = Math.max(element.from.x, originalTo.x + normal2.x);
+                    element.to.y = Math.max(element.from.y, originalTo.y + normal2.y);
+                    element.to.z = Math.max(element.from.z, originalTo.z + normal2.z);
                 } else {
-                    element.to.x = Math.max(element.from.x, originalTo.x + fNormal.x);
-                    element.to.y = Math.max(element.from.y, originalTo.y + fNormal.y);
-                    element.to.z = Math.max(element.from.z, originalTo.z + fNormal.z);
+                    element.to.x = Math.max(element.from.x, originalTo.x + normal.x);
+                    element.to.y = Math.max(element.from.y, originalTo.y + normal.y);
+                    element.to.z = Math.max(element.from.z, originalTo.z + normal.z);
 
-                    element.from.x = Math.min(element.to.x, originalFrom.x + fNormal2.x);
-                    element.from.y = Math.min(element.to.y, originalFrom.y + fNormal2.y);
-                    element.from.z = Math.min(element.to.z, originalFrom.z + fNormal2.z);
+                    element.from.x = Math.min(element.to.x, originalFrom.x + normal2.x);
+                    element.from.y = Math.min(element.to.y, originalFrom.y + normal2.y);
+                    element.from.z = Math.min(element.to.z, originalFrom.z + normal2.z);
                 }
 
                 element.sanityCheck();
