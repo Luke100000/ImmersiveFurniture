@@ -1,3 +1,7 @@
+# 0.5.1
+
+* Better handling of 404 furniture
+
 # 0.5.0
 
 * Added the mallet to quickly move furniture one pixel around
