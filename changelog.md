@@ -1,6 +1,7 @@
 # 0.5.1
 
 * Better handling of 404 furniture
+* Fixed 32px and 128px texture pack getting rejected
 
 # 0.5.0
 

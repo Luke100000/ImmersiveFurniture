@@ -77,7 +77,7 @@ public record MaterialSource(
             TextureAtlasSprite sprite = quads.get(0).getSprite();
             int width = sprite.contents().width();
             int height = sprite.contents().height();
-            if (width != height || Math.pow((int) Math.sqrt(width), 2) != width) return null;
+            if (width != height || Integer.bitCount(width) != 1) return null;
 
             int rotation = getRotation(quads);
 
