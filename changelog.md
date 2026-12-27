@@ -2,6 +2,7 @@
 
 * Better handling of 404 furniture
 * Fixed 32px and 128px texture pack getting rejected
+* Fixed beds not working as respawn points
 
 # 0.5.0
 
