@@ -5,6 +5,7 @@
 * Fixed 32px and 128px texture pack getting rejected
 * Fixed beds not working as respawn points
 * Mods exporting furniture as block now tend to work more reliably
+* Fixed emissive faces on block edges not glowing
 
 # 0.5.0
 
