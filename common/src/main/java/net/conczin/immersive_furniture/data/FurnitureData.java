@@ -177,8 +177,12 @@ public class FurnitureData {
     }
 
     public int getCost() {
-        double volume = Math.sqrt(getVolume()) / 32.0;
-        double cost = volume + inventorySize * 0.5 + lightLevel / 15.0 + elements.size() / 4.0;
+        double cost = Math.sqrt(getVolume()) / 32.0;
+        cost += elements.size() / 4.0;
+        cost += inventorySize * 0.5;
+        cost += lightLevel / 15.0;
+        if (canSit()) cost += 1;
+        if (canSleep()) cost += 2;
         return (int) Math.ceil(cost * Config.getInstance().costMultiplier);
     }
 

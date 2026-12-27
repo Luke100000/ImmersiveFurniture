@@ -1,5 +1,6 @@
 # 0.6.0
 
+* Seats and beds now cost a bit more
 * Better handling of 404 furniture
 * Fixed 32px and 128px texture pack getting rejected
 * Fixed beds not working as respawn points
