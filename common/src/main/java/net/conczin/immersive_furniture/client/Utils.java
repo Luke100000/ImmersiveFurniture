@@ -5,20 +5,45 @@ import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.core.Direction;
 import net.minecraft.util.FastColor;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 public class Utils {
-    public static Ray inverseTransformRay(float mouseX, float mouseY, Matrix4f modelViewMatrix, FurnitureData.Element element) {
+    // Perspective around (x, y, z), with the camera that distance in front of it.
+    public static Matrix4f perspective(float x, float y, float z, float distance) {
+        return new Matrix4f()
+                .translation(x, y, z)
+                .mul(new Matrix4f().m22(0.5f).m23(-1.0f / distance))
+                .translate(-x, -y, -z);
+    }
+
+    // How far a point moves on screen per unit along the direction
+    public static Vector2f screenStep(Matrix4f projection, Vector3f point, Vector3f direction) {
+        Vector4f start = projection.transform(new Vector4f(point, 1.0f));
+        Vector4f step = projection.transform(new Vector4f(direction, 0.0f));
+        return new Vector2f(step.x, step.y)
+                .sub(start.x / start.w * step.w, start.y / start.w * step.w)
+                .div(start.w);
+    }
+
+    // How far to move a point along the direction to follow the mouse
+    public static float dragDistance(Matrix4f projection, Vector3f point, Vector3f direction, Vector2f drag, float minScreenStep) {
+        Vector2f step = screenStep(projection, point, direction);
+        float distance = drag.dot(step) / Math.max(step.lengthSquared(), minScreenStep * minScreenStep);
+        float shrink = projection.transform(new Vector4f(direction, 0.0f)).w / projection.transform(new Vector4f(point, 1.0f)).w;
+        return distance / Math.max(0.1f, 1.0f - distance * shrink);
+    }
+
+    public static Ray inverseTransformRay(float mouseX, float mouseY, float depth, Matrix4f modelViewMatrix, FurnitureData.Element element) {
         Vector4f rayStart = new Vector4f(
                 mouseX,
                 mouseY,
-                1.0f,
+                depth + 1.0f,
                 1.0f
         );
 
-        // Z is 1 (far plane)
-        Vector4f rayEnd = new Vector4f(rayStart.x, rayStart.y, -1.0f, 1.0f);
+        Vector4f rayEnd = new Vector4f(rayStart.x, rayStart.y, depth - 1.0f, 1.0f);
 
         // Invert the model-view matrix
         Matrix4f inverseModelView = new Matrix4f(modelViewMatrix).invert();

@@ -7,6 +7,8 @@
 * Mods exporting furniture as block now tend to work more reliably
 * Fixed emissive faces on block edges not glowing
 * Elements can now be rotated around all three axes
+* The editor shows the axis an element is rotated around or dragged along
+* The editor preview is now rendered in perspective
 
 # 0.5.0
 

@@ -32,7 +32,7 @@ public class ClientModelUtils {
         }
 
         if (transform != null) {
-            transform.transformPosition(vec);
+            transform.transformProject(vec);
         }
 
         return vec;

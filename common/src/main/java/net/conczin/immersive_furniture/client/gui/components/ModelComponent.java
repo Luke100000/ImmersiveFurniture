@@ -101,7 +101,7 @@ public class ModelComponent extends ScreenComponent {
         FurnitureData.Element firstElement = screen.getFirstElement().orElse(null);
         if (firstElement == null) return;
 
-        // Older versions could tilt poses, although only the resulting yaw had an effect in game
+        // Older versions could tilt poses, but only the yaw ever did anything in game
         screen.selectedElements.stream()
                 .filter(e -> e.type == FurnitureData.ElementType.PLAYER_POSE)
                 .forEach(FurnitureData.Element::sanityCheck);
@@ -480,7 +480,7 @@ public class ModelComponent extends ScreenComponent {
             Vector3f rotation = screen.selectedElements.get(0).rotation;
             rotation.setComponent(axis.ordinal(), ModelUtils.normalizeAngle(rotation.get(axis.ordinal()) + degrees));
         } else {
-            // Rotate the whole selection as one rigid group around its center
+            // Rotate the selection as one group around its center
             Vector3f center = new Vector3f();
             screen.selectedElements.stream().map(FurnitureData.Element::getCenter).forEach(center::add);
             center.div(screen.selectedElements.size());
