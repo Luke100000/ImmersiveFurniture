@@ -2,6 +2,8 @@ package net.conczin.immersive_furniture.data;
 
 import com.mojang.math.Axis;
 import net.minecraft.core.Direction;
+import org.joml.Matrix3d;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector2i;
 import org.joml.Vector3f;
@@ -80,14 +82,88 @@ public class ModelUtils {
         }
     }
 
-    public static Quaternionf getElementRotation(ElementRotation rotation) {
-        Vector3f axis = switch (rotation.axis()) {
-            case X -> new Vector3f(1.0f, 0.0f, 0.0f);
-            case Y -> new Vector3f(0.0f, 1.0f, 0.0f);
-            case Z -> new Vector3f(0.0f, 0.0f, 1.0f);
-        };
+    public record AxisAngle(Direction.Axis axis, float angle) {
+    }
 
-        return new Quaternionf().rotationAxis(rotation.angle() * ((float) Math.PI / 180), axis);
+    public static Quaternionf getElementRotation(ElementRotation rotation) {
+        return getElementRotation(rotation.angles());
+    }
+
+    // Angles in degrees, applied around X first, then Y, then Z, like Minecraft 26.x
+    public static Quaternionf getElementRotation(Vector3f angles) {
+        Vector3f radians = new Vector3f(angles).mul((float) Math.PI / 180);
+        return new Quaternionf().rotationZYX(radians.z, radians.y, radians.x);
+    }
+
+    public static boolean isMultiAxis(Vector3f angles) {
+        return (angles.x != 0 ? 1 : 0) + (angles.y != 0 ? 1 : 0) + (angles.z != 0 ? 1 : 0) > 1;
+    }
+
+    // The closest rotation around a single axis, which is all that vanilla and older versions support
+    public static AxisAngle toSingleAxis(Vector3f angles, Direction.Axis unrotatedAxis) {
+        if (!isMultiAxis(angles)) {
+            Direction.Axis axis = angles.x != 0 ? Direction.Axis.X : angles.y != 0 ? Direction.Axis.Y : angles.z != 0 ? Direction.Axis.Z : unrotatedAxis;
+            return new AxisAngle(axis, angles.get(axis.ordinal()));
+        }
+
+        Quaternionf rotation = getElementRotation(angles);
+        Vector3f imaginary = new Vector3f(rotation.x, rotation.y, rotation.z);
+        int axis = imaginary.maxComponent();
+        float angle = (float) Math.toDegrees(2.0 * Math.atan2(imaginary.get(axis), rotation.w));
+        return new AxisAngle(Direction.Axis.values()[axis], normalizeAngle(angle));
+    }
+
+    // Wraps to (-180, 180] and removes float noise
+    public static float normalizeAngle(float degrees) {
+        float angle = degrees % 360.0f;
+        float rounded = Math.round(angle * 100.0f) / 100.0f;
+        if (Math.abs(angle - rounded) < 1.0e-4f || Math.abs(angle) < 5.0e-4f) angle = rounded;
+        if (angle > 180.0f) return angle - 360.0f;
+        if (angle <= -180.0f) return angle + 360.0f;
+        return angle + 0.0f;
+    }
+
+    // Turns a rotation around a global axis
+    public static Vector3f turn(Vector3f angles, Direction.Axis axis, float degrees) {
+        Vector3f turn = new Vector3f().setComponent(axis.ordinal(), degrees);
+        return toEulerAngles(toPreciseRotation(turn).mul(toPreciseRotation(angles)));
+    }
+
+    private static Quaterniond toPreciseRotation(Vector3f angles) {
+        return new Quaterniond().rotationZYX(Math.toRadians(angles.z), Math.toRadians(angles.y), Math.toRadians(angles.x));
+    }
+
+    // Inverse of getElementRotation, as JOML 1.10.5 returns wrong angles for some rotations
+    private static Vector3f toEulerAngles(Quaterniond rotation) {
+        Matrix3d m = new Matrix3d().set(rotation);
+        double cosY = Math.hypot(m.m00, m.m01);
+        double y = Math.atan2(-m.m02, cosY);
+        double x = 0.0;
+        double z;
+        if (cosY > 1.0e-4) {
+            x = Math.atan2(m.m12, m.m22);
+            z = Math.atan2(m.m01, m.m00);
+        } else {
+            // X and Z turn around the same axis here, so only Z is used
+            z = Math.atan2(-m.m10, m.m11);
+        }
+
+        // Every rotation has two solutions, pick the smaller one
+        Vector3f first = toNormalizedDegrees(x, y, z);
+        Vector3f second = toNormalizedDegrees(x + Math.PI, Math.PI - y, z + Math.PI);
+        return sumOfAbsolutes(first) <= sumOfAbsolutes(second) ? first : second;
+    }
+
+    private static Vector3f toNormalizedDegrees(double x, double y, double z) {
+        return new Vector3f(
+                normalizeAngle((float) Math.toDegrees(x)),
+                normalizeAngle((float) Math.toDegrees(y)),
+                normalizeAngle((float) Math.toDegrees(z))
+        );
+    }
+
+    private static float sumOfAbsolutes(Vector3f vec) {
+        return Math.abs(vec.x) + Math.abs(vec.y) + Math.abs(vec.z);
     }
 
     // Expects pos to be in voxel space (16 units per block)

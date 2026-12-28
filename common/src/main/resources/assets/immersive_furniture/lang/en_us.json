@@ -46,6 +46,8 @@
   "gui.immersive_furniture.position": "Position",
   "gui.immersive_furniture.size": "Size",
   "gui.immersive_furniture.rotation": "Rotation",
+  "gui.immersive_furniture.rotate_positive": "Rotate by 22.5° (Shift: 1°)",
+  "gui.immersive_furniture.rotate_negative": "Rotate by -22.5° (Shift: -1°)",
   "gui.immersive_furniture.repeat": "Seamless texture",
   "gui.immersive_furniture.favorite": "Favorite",
   "gui.immersive_furniture.modify": "Copy and modify",

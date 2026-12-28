@@ -287,30 +287,30 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
             Vector3f local = quantVector(draggingContext.direction.step(), offset, false);
             Vector3f global = quantVector(draggingContext.getNormal(), offset, hasControlDown() && !draggingContext.resize);
 
-            Vector3f normal;
-            Vector3f normal2;
-            if (draggingContext.resize) {
-                if (hasShiftDown()) {
-                    // Offset into both directions
-                    normal = new Vector3f(local);
-                    normal2 = local.negate();
-                } else {
-                    // Offset one face, but move the object to negate the origin offset
-                    Vector3f o = new Vector3f(local).sub(global).mul(0.5f);
-                    normal = new Vector3f(local).sub(o);
-                    normal2 = new Vector3f(0.0f).sub(o);
-                }
-            } else {
-                // Offset the object by global axis
-                normal = global;
-                normal2 = global;
-            }
-
             for (FurnitureData.Element element : selectedElements) {
                 if (!draggingContext.originalFrom.containsKey(element)) continue;
 
                 Vector3f originalFrom = draggingContext.originalFrom.get(element);
                 Vector3f originalTo = draggingContext.originalTo.get(element);
+
+                Vector3f normal;
+                Vector3f normal2;
+                if (!draggingContext.resize) {
+                    // Offset the object by global axis
+                    normal = global;
+                    normal2 = global;
+                } else if (hasShiftDown()) {
+                    // Offset into both directions
+                    normal = local;
+                    normal2 = local.negate(new Vector3f());
+                } else {
+                    // Offset one face, but move the object to negate the origin offset, depending on its rotation
+                    float length = local.dot(draggingContext.direction.step());
+                    Vector3f shift = element.getGlobalDirectionNormal(draggingContext.direction).mul(-length).add(local);
+                    Vector3f o = quantVector(shift, 0.5f, true);
+                    normal = new Vector3f(local).sub(o);
+                    normal2 = o.negate();
+                }
 
                 if (draggingContext.direction == Direction.DOWN || draggingContext.direction == Direction.WEST || draggingContext.direction == Direction.NORTH) {
                     element.from.x = Math.min(element.to.x, originalFrom.x + normal.x);
@@ -482,6 +482,10 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (currentPage == Page.MODEL && modelComponent.mouseScrolled(mouseX, mouseY, delta)) {
+            return true;
+        }
+
         if (hasShiftDown()) {
             elementShift += (mouseY > 0 ? 1 : -1);
         } else {

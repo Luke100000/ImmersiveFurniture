@@ -6,6 +6,7 @@
 * Fixed beds not working as respawn points
 * Mods exporting furniture as block now tend to work more reliably
 * Fixed emissive faces on block edges not glowing
+* Elements can now be rotated around all three axes
 
 # 0.5.0
 

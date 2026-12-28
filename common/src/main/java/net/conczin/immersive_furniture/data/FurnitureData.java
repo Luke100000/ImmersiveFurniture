@@ -470,7 +470,7 @@ public class FurnitureData {
                         center.add(forward.mul(0.125f));
                         center.sub(up.mul(0.03125f));
                     }
-                    found = new PoseOffset(center, element.playerPose.pose, -element.rotation + direction.toYRot() % 360.0f);
+                    found = new PoseOffset(center, element.playerPose.pose, -element.getSingleAxisRotation().angle() + direction.toYRot() % 360.0f);
                 }
             }
         }
@@ -682,21 +682,23 @@ public class FurnitureData {
             to.z = Math.max(to.z, corner.z);
         }
 
-        // Adjust volume
+        // Adjust volume, keeping the length along the rotation axis if there is only one
+        boolean multiAxis = ModelUtils.isMultiAxis(element.rotation);
+        Direction.Axis axis = element.getSingleAxisRotation().axis();
         double volume = element.getVolume();
         double newVolume = (to.x - from.x) * (to.y - from.y) * (to.z - from.z);
-        float fraction = (float) Math.sqrt(volume / newVolume);
-        if (element.axis != Direction.Axis.X) {
+        float fraction = (float) (multiAxis ? Math.cbrt(volume / newVolume) : Math.sqrt(volume / newVolume));
+        if (multiAxis || axis != Direction.Axis.X) {
             float mid = 0.5f * (from.x + to.x);
             from.x = from.x * fraction + mid * (1.0f - fraction);
             to.x = to.x * fraction + mid * (1.0f - fraction);
         }
-        if (element.axis != Direction.Axis.Y) {
+        if (multiAxis || axis != Direction.Axis.Y) {
             float mid = 0.5f * (from.y + to.y);
             from.y = from.y * fraction + mid * (1.0f - fraction);
             to.y = to.y * fraction + mid * (1.0f - fraction);
         }
-        if (element.axis != Direction.Axis.Z) {
+        if (multiAxis || axis != Direction.Axis.Z) {
             float mid = 0.5f * (from.z + to.z);
             from.z = from.z * fraction + mid * (1.0f - fraction);
             to.z = to.z * fraction + mid * (1.0f - fraction);
@@ -735,8 +737,9 @@ public class FurnitureData {
     public static class Element {
         public Vector3f from;
         public Vector3f to;
+        // The axis being edited, rotation holds the degrees around all three
         public Direction.Axis axis = Direction.Axis.Y;
-        public float rotation = 0.0f;
+        public Vector3f rotation = new Vector3f();
         public ElementType type = ElementType.ELEMENT;
         public int color = -1;
         public int emission = 0;
@@ -764,7 +767,11 @@ public class FurnitureData {
             this.from = NBTHelper.getVector3f(tag.getList("From", 5));
             this.to = NBTHelper.getVector3f(tag.getList("To", 5));
             this.axis = NBTHelper.getEnum(tag, Direction.Axis.class, "Axis", axis);
-            this.rotation = NBTHelper.getFloat(tag, "Rotation", rotation);
+            if (tag.contains("EulerXYZ")) {
+                this.rotation = NBTHelper.getVector3f(tag.getList("EulerXYZ", 5));
+            } else {
+                this.rotation.setComponent(axis.ordinal(), NBTHelper.getFloat(tag, "Rotation", 0.0f));
+            }
             this.type = NBTHelper.getEnum(tag, ElementType.class, "Type", type);
             this.color = NBTHelper.getInt(tag, "Color", color);
             this.emission = NBTHelper.getInt(tag, "Emission", 0);
@@ -784,7 +791,7 @@ public class FurnitureData {
             this.from = new Vector3f(element.from);
             this.to = new Vector3f(element.to);
             this.axis = element.axis;
-            this.rotation = element.rotation;
+            this.rotation = new Vector3f(element.rotation);
             this.type = element.type;
             this.color = element.color;
             this.emission = element.emission;
@@ -802,8 +809,13 @@ public class FurnitureData {
             CompoundTag tag = new CompoundTag();
             tag.put("From", NBTHelper.getFloatList(from));
             tag.put("To", NBTHelper.getFloatList(to));
-            tag.putString("Axis", axis.getSerializedName());
-            tag.putFloat("Rotation", rotation);
+            // Older versions only read a single axis, which is exact unless multiple axes are rotated
+            ModelUtils.AxisAngle singleAxis = getSingleAxisRotation();
+            tag.putString("Axis", singleAxis.axis().getSerializedName());
+            tag.putFloat("Rotation", singleAxis.angle());
+            if (ModelUtils.isMultiAxis(rotation)) {
+                tag.put("EulerXYZ", NBTHelper.getFloatList(rotation));
+            }
             tag.putString("Type", type.name().toLowerCase());
             tag.putInt("Color", color);
             tag.putInt("Emission", emission);
@@ -849,10 +861,13 @@ public class FurnitureData {
         public ElementRotation getRotation() {
             return new ElementRotation(
                     getOrigin(),
-                    axis,
-                    rotation,
+                    new Vector3f(rotation),
                     false
             );
+        }
+
+        public ModelUtils.AxisAngle getSingleAxisRotation() {
+            return ModelUtils.toSingleAxis(rotation, axis);
         }
 
         public Vector3f getOrigin() {
@@ -877,6 +892,7 @@ public class FurnitureData {
                 to.x = center.x + 4.0f;
                 to.y = center.y + 1.0f;
                 to.z = center.z + (playerPose.pose == Pose.SLEEPING ? 14.0f : 4.0f);
+                rotation.set(0.0f, getSingleAxisRotation().angle(), 0.0f);
                 axis = Direction.Axis.Y;
             } else if (type == ElementType.SPRITE) {
                 // Sprites are forced to be 16x16x0
@@ -949,7 +965,7 @@ public class FurnitureData {
         }
 
         public Vector3f getGlobalDirectionNormal(Direction direction) {
-            return ModelUtils.rotate(direction.step(), axis, rotation);
+            return ModelUtils.getElementRotation(rotation).transform(direction.step());
         }
 
         public boolean isFlat() {

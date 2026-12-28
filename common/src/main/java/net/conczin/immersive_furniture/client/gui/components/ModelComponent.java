@@ -9,6 +9,7 @@ import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
@@ -45,6 +46,7 @@ public class ModelComponent extends ScreenComponent {
     private StateImageButton rx;
     private StateImageButton ry;
     private StateImageButton rz;
+    private EditBox angle;
 
     public ModelComponent(ArtisansWorkstationEditorScreen screen) {
         super(screen);
@@ -98,6 +100,11 @@ public class ModelComponent extends ScreenComponent {
 
         FurnitureData.Element firstElement = screen.getFirstElement().orElse(null);
         if (firstElement == null) return;
+
+        // Older versions could tilt poses, although only the resulting yaw had an effect in game
+        screen.selectedElements.stream()
+                .filter(e -> e.type == FurnitureData.ElementType.PLAYER_POSE)
+                .forEach(FurnitureData.Element::sanityCheck);
 
         // Delete
         addButton(leftPos + 24, topPos + height - 22, 16, 80, 192, "gui.immersive_furniture.delete_element", () -> {
@@ -208,30 +215,30 @@ public class ModelComponent extends ScreenComponent {
 
         // Rotation
         y = topPos + 73;
-        rx = addToggleButton(leftPos + 6, y, 16, 16, 192, null, () -> {
-            screen.selectedElements.forEach(e -> e.axis = Direction.Axis.X);
-            rx.setEnabled(false);
-            ry.setEnabled(true);
-            rz.setEnabled(true);
-        });
-        rx.setEnabled(firstElement.axis != Direction.Axis.X);
-        ry = addToggleButton(leftPos + 24, y, 16, 32, 192, null, () -> {
-            screen.selectedElements.forEach(e -> e.axis = Direction.Axis.Y);
-            rx.setEnabled(true);
-            ry.setEnabled(false);
-            rz.setEnabled(true);
-        });
-        ry.setEnabled(firstElement.axis != Direction.Axis.Y);
-        rz = addToggleButton(leftPos + 42, y, 16, 48, 192, null, () -> {
-            screen.selectedElements.forEach(e -> e.axis = Direction.Axis.Z);
-            rx.setEnabled(true);
-            ry.setEnabled(true);
-            rz.setEnabled(false);
-        });
-        rz.setEnabled(firstElement.axis != Direction.Axis.Z);
+        rx = addAxisToggle(leftPos + 5, y, 16, Direction.Axis.X);
+        ry = addAxisToggle(leftPos + 21, y, 32, Direction.Axis.Y);
+        rz = addAxisToggle(leftPos + 37, y, 48, Direction.Axis.Z);
 
-        addButton(leftPos + 62, y + 1, 14, 222, 2, null, () -> rotate(22.5f));
-        addButton(leftPos + 78, y + 1, 14, 206, 2, null, () -> rotate(-22.5f));
+        // Player poses can only turn around the vertical axis
+        rx.visible = rz.visible = firstElement.type != FurnitureData.ElementType.PLAYER_POSE;
+
+        angle = addNewFloatBox(leftPos + 54, y + 2, 40);
+        angle.setMaxLength(16);
+        updateRotation(firstElement);
+        angle.setResponder(b -> screen.getFirstElement().ifPresent(currentFirstElement -> {
+            Direction.Axis axis = currentFirstElement.axis;
+            float oldValue = currentFirstElement.rotation.get(axis.ordinal());
+            float value = parse(angle.getValue(), oldValue);
+            if (!Float.isFinite(value) || Math.abs(value - oldValue) < 0.001) return;
+            for (FurnitureData.Element element : screen.selectedElements) {
+                if (isRotatable(element, axis)) {
+                    element.rotation.setComponent(axis.ordinal(), value);
+                }
+            }
+        }));
+
+        addButton(leftPos + 62, topPos + 59, 14, 222, 2, "gui.immersive_furniture.rotate_positive", () -> rotate(getRotationStep()));
+        addButton(leftPos + 78, topPos + 59, 14, 206, 2, "gui.immersive_furniture.rotate_negative", () -> rotate(-getRotationStep()));
 
         // Flip, only when the window is tall enough to push the rest down
         if (hasFlipRow()) {
@@ -437,8 +444,10 @@ public class ModelComponent extends ScreenComponent {
             );
 
             // A mirror keeps rotations around its normal, but reverses all others
-            if (element.axis != axis) {
-                element.rotation = -element.rotation;
+            for (Direction.Axis other : Direction.Axis.values()) {
+                if (other != axis) {
+                    element.rotation.setComponent(other.ordinal(), 0.0f - element.rotation.get(other.ordinal()));
+                }
             }
 
             // Sprites lie in the local xy-plane, mirror their image unless flipped along their normal
@@ -449,29 +458,56 @@ public class ModelComponent extends ScreenComponent {
         }
     }
 
-    private void rotate(float rotation) {
-        // Rotate around the center
-        if (screen.selectedElements.size() > 1) {
+    private StateImageButton addAxisToggle(int x, int y, int u, Direction.Axis axis) {
+        return addToggleButton(x, y, 16, u, 192, null, () -> {
+            screen.selectedElements.stream().filter(e -> isRotatable(e, axis)).forEach(e -> e.axis = axis);
+            update();
+        });
+    }
+
+    private boolean isRotatable(FurnitureData.Element element, Direction.Axis axis) {
+        return element.type != FurnitureData.ElementType.PLAYER_POSE || axis == Direction.Axis.Y;
+    }
+
+    private float getRotationStep() {
+        return Screen.hasShiftDown() ? 1.0f : 22.5f;
+    }
+
+    private void rotate(float degrees) {
+        Direction.Axis axis = screen.selectedElements.get(0).axis;
+
+        if (screen.selectedElements.size() == 1) {
+            Vector3f rotation = screen.selectedElements.get(0).rotation;
+            rotation.setComponent(axis.ordinal(), ModelUtils.normalizeAngle(rotation.get(axis.ordinal()) + degrees));
+        } else {
+            // Rotate the whole selection as one rigid group around its center
             Vector3f center = new Vector3f();
             screen.selectedElements.stream().map(FurnitureData.Element::getCenter).forEach(center::add);
             center.div(screen.selectedElements.size());
 
             for (FurnitureData.Element element : screen.selectedElements) {
                 Vector3f offset = element.getCenter().sub(center);
-                Vector3f newOffset = ModelUtils.rotate(new Vector3f(offset), element.axis, rotation);
+                Vector3f newOffset = ModelUtils.rotate(new Vector3f(offset), axis, degrees);
                 newOffset.sub(offset);
                 element.move(
                         Math.round(newOffset.x * 4) / 4f,
                         Math.round(newOffset.y * 4) / 4f,
                         Math.round(newOffset.z * 4) / 4f
                 );
+
+                if (isRotatable(element, axis)) {
+                    element.rotation = ModelUtils.turn(element.rotation, axis, degrees);
+                }
             }
         }
 
-        // Rotate each selected element
-        for (FurnitureData.Element element : screen.selectedElements) {
-            element.rotation = (element.rotation + rotation) % 360;
-        }
+        update();
+    }
+
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (screen.selectedElements.isEmpty() || angle == null || !angle.isMouseOver(mouseX, mouseY)) return false;
+        rotate((float) Math.signum(delta) * getRotationStep());
+        return true;
     }
 
     public void duplicateElements() {
@@ -520,11 +556,19 @@ public class ModelComponent extends ScreenComponent {
             sz.setValue(String.valueOf(size.z));
         }
 
-        if (rx != null) {
-            rx.setEnabled(firstElement.axis != Direction.Axis.X);
-            ry.setEnabled(firstElement.axis != Direction.Axis.Y);
-            rz.setEnabled(firstElement.axis != Direction.Axis.Z);
+        if (angle != null) {
+            updateRotation(firstElement);
         }
+    }
+
+    private void updateRotation(FurnitureData.Element element) {
+        rx.setEnabled(element.axis != Direction.Axis.X);
+        ry.setEnabled(element.axis != Direction.Axis.Y);
+        rz.setEnabled(element.axis != Direction.Axis.Z);
+
+        float value = element.rotation.get(element.axis.ordinal());
+        angle.setValue(value == (int) value ? Integer.toString((int) value) : Float.toString(value));
+        angle.moveCursorToStart();
     }
 
     private EditBox addNewFloatBox(int x, int y, int width) {
@@ -582,9 +626,7 @@ public class ModelComponent extends ScreenComponent {
             if (isResizable(firstElement)) {
                 graphics.drawString(minecraft.font, SIZE_TITLE, leftPos + 6, topPos + 34, 0xFFFFFF);
             }
-            if (firstElement.type != FurnitureData.ElementType.PLAYER_POSE) {
-                graphics.drawString(minecraft.font, ROTATION_TITLE, leftPos + 6, topPos + 62, 0xFFFFFF);
-            }
+            graphics.drawString(minecraft.font, ROTATION_TITLE, leftPos + 6, topPos + 62, 0xFFFFFF);
             if (hasFlipRow()) {
                 graphics.drawString(minecraft.font, FLIP_TITLE, leftPos + 6, topPos + 94, 0xFFFFFF);
             }
