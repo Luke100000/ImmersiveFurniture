@@ -3,7 +3,7 @@ package net.conczin.immersive_furniture.client.model;
 import org.joml.Quaternionf;
 
 /**
- * Lets a vanilla BlockElementRotation, which only knows a single axis, carry any rotation.
+ * Vanilla's BlockElementRotation only has one axis, this one carries a full rotation.
  */
 public interface MultiAxisRotation {
     void immersiveFurniture$setRotation(Quaternionf rotation);

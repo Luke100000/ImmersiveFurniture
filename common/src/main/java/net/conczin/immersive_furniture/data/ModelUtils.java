@@ -89,17 +89,26 @@ public class ModelUtils {
         return getElementRotation(rotation.angles());
     }
 
-    // Angles in degrees, applied around X first, then Y, then Z, like Minecraft 26.x
+    // Degrees, applied X, then Y, then Z, same as Minecraft 26.x
     public static Quaternionf getElementRotation(Vector3f angles) {
         Vector3f radians = new Vector3f(angles).mul((float) Math.PI / 180);
         return new Quaternionf().rotationZYX(radians.z, radians.y, radians.x);
+    }
+
+    // The global axis an element turns around when one of its angles changes
+    public static Vector3f getRotationAxis(Vector3f angles, Direction.Axis axis) {
+        Vector3f later = new Vector3f(angles);
+        for (int i = 0; i <= axis.ordinal(); i++) {
+            later.setComponent(i, 0.0f);
+        }
+        return getElementRotation(later).transform(new Vector3f().setComponent(axis.ordinal(), 1.0f));
     }
 
     public static boolean isMultiAxis(Vector3f angles) {
         return (angles.x != 0 ? 1 : 0) + (angles.y != 0 ? 1 : 0) + (angles.z != 0 ? 1 : 0) > 1;
     }
 
-    // The closest rotation around a single axis, which is all that vanilla and older versions support
+    // Closest single axis rotation, which is all vanilla and older versions support
     public static AxisAngle toSingleAxis(Vector3f angles, Direction.Axis unrotatedAxis) {
         if (!isMultiAxis(angles)) {
             Direction.Axis axis = angles.x != 0 ? Direction.Axis.X : angles.y != 0 ? Direction.Axis.Y : angles.z != 0 ? Direction.Axis.Z : unrotatedAxis;
@@ -133,7 +142,7 @@ public class ModelUtils {
         return new Quaterniond().rotationZYX(Math.toRadians(angles.z), Math.toRadians(angles.y), Math.toRadians(angles.x));
     }
 
-    // Inverse of getElementRotation, as JOML 1.10.5 returns wrong angles for some rotations
+    // Inverse of getElementRotation, JOML 1.10.5 gets some of these wrong
     private static Vector3f toEulerAngles(Quaterniond rotation) {
         Matrix3d m = new Matrix3d().set(rotation);
         double cosY = Math.hypot(m.m00, m.m01);

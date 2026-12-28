@@ -13,6 +13,7 @@ import net.conczin.immersive_furniture.client.model.DynamicAtlas;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
+import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -652,6 +653,43 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 drawSelection(graphics, element, pose, 0.4f, true);
             }
         }
+
+        drawActiveAxis(graphics, pose);
+    }
+
+    // The axis elements are dragged along, or else the one they are rotated around
+    private void drawActiveAxis(GuiGraphics graphics, Matrix4f pose) {
+        if (draggingContext != null) {
+            drawAxis(graphics, pose, List.of(draggingContext.element), draggingContext.getNormal());
+        } else if (currentPage == Page.MODEL && !selectedElements.isEmpty()) {
+            FurnitureData.Element first = selectedElements.get(0);
+            // A group is rotated around a global axis, a single element around one tilted by its own rotation
+            Vector3f direction = selectedElements.size() > 1
+                    ? new Vector3f().setComponent(first.axis.ordinal(), 1.0f)
+                    : ModelUtils.getRotationAxis(first.rotation, first.axis);
+            drawAxis(graphics, pose, selectedElements, direction);
+        }
+    }
+
+    private void drawAxis(GuiGraphics graphics, Matrix4f pose, List<FurnitureData.Element> elements, Vector3f direction) {
+        Vector3f center = new Vector3f();
+        elements.forEach(e -> center.add(e.getCenter()));
+        center.div(elements.size());
+
+        // Reach a bit beyond all elements
+        float radius = 0.0f;
+        for (FurnitureData.Element element : elements) {
+            radius = Math.max(radius, center.distance(element.getCenter()) + element.from.distance(element.to) / 2.0f);
+        }
+        Vector3f half = new Vector3f(direction).mul(radius + 4.0f);
+
+        Vector3f start = pose.transformPosition(new Vector3f(center).sub(half).div(16.0f));
+        Vector3f end = pose.transformPosition(new Vector3f(center).add(half).div(16.0f));
+
+        // Only the axis shows through the model
+        graphics.bufferSource().endBatch();
+        line(graphics, start.x, start.y, start.z, end.x, end.y, end.z, 0.75f, true, 0.37f, 0.54f, 0.85f, 1.0f);
+        graphics.flush();
     }
 
     void checkerPlane(GuiGraphics graphics, float w, float h) {
