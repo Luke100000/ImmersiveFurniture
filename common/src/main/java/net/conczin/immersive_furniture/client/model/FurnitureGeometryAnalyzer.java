@@ -4,7 +4,7 @@ import net.conczin.immersive_furniture.data.ElementRotation;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.conczin.immersive_furniture.data.TransparencyType;
-import net.minecraft.client.renderer.block.model.BlockElementFace;
+import net.minecraft.client.resources.model.cuboid.CuboidFace;
 import net.minecraft.core.Direction;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -85,8 +85,8 @@ final class FurnitureGeometryAnalyzer {
 
     boolean mightZFight(
             FurnitureData.Element element,
-            Map<Direction, BlockElementFace> elementFaces,
-            Map<FurnitureData.Element, Map<Direction, BlockElementFace>> stateFaces
+            Map<Direction, CuboidFace> elementFaces,
+            Map<FurnitureData.Element, Map<Direction, CuboidFace>> stateFaces
     ) {
         Vector3f firstVertex = new Vector3f();
         Vector3f oppositeVertex = new Vector3f();
@@ -96,7 +96,7 @@ final class FurnitureGeometryAnalyzer {
             for (FurnitureData.Element other : spatialIndex.query(face.bounds, Z_FIGHT_MARGIN)) {
                 if (other == element || other.getVolume() < element.getVolume()) continue;
 
-                Map<Direction, BlockElementFace> otherFaces = stateFaces.getOrDefault(other, Collections.emptyMap());
+                Map<Direction, CuboidFace> otherFaces = stateFaces.getOrDefault(other, Collections.emptyMap());
                 if (otherFaces.isEmpty() || !elementBounds.get(other).intersects(face.bounds, Z_FIGHT_MARGIN)) continue;
 
                 ElementRotation rotation = other.getRotation();
@@ -171,7 +171,7 @@ final class FurnitureGeometryAnalyzer {
             float elementMax,
             Direction minFace,
             Direction maxFace,
-            Map<Direction, BlockElementFace> faces
+            Map<Direction, CuboidFace> faces
     ) {
         if (Math.abs(faceMin - faceMax) >= Z_FIGHT_MARGIN) return false;
         return faces.containsKey(minFace) && Math.abs(faceMin - elementMin) < Z_FIGHT_MARGIN ||

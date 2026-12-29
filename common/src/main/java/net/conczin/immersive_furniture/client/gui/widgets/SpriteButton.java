@@ -1,36 +1,37 @@
 package net.conczin.immersive_furniture.client.gui.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import net.conczin.immersive_furniture.client.gui.GuiQuadRenderState;
 import net.conczin.immersive_furniture.utils.Utils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
+import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2f;
 
 import static net.conczin.immersive_furniture.client.gui.ArtisansWorkstationScreen.TEXTURE;
 import static net.conczin.immersive_furniture.client.gui.ArtisansWorkstationScreen.TEXTURE_SIZE;
 
 public class SpriteButton extends StateImageButton {
-    private ResourceLocation spriteLocation;
+    private Identifier spriteLocation;
     private TextureAtlasSprite sprite;
 
     public SpriteButton(int x, int y, int width, int height, int xTexStart, int yTexStart, OnPress onPress) {
         super(x, y, width, height, xTexStart, yTexStart, TEXTURE, TEXTURE_SIZE, TEXTURE_SIZE, onPress, Component.literal(""));
     }
 
-    public ResourceLocation getSpriteLocation() {
+    public Identifier getSpriteLocation() {
         return spriteLocation;
     }
 
-    public void setSpriteLocation(ResourceLocation spriteLocation) {
+    public void setSpriteLocation(Identifier spriteLocation) {
         this.spriteLocation = spriteLocation;
         if (spriteLocation != null) {
             MutableComponent message = Component.literal(Utils.capitalize(spriteLocation));
@@ -46,31 +47,30 @@ public class SpriteButton extends StateImageButton {
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (sprite == null) {
             return;
         }
 
-        // Give Sodium a hint that this sprite is indeed used
-        TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(this.sprite.atlasLocation());
-        TextureAtlasSprite sprite = atlas.getSprite(this.sprite.contents().name());
+        AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(this.sprite.atlasLocation());
+        TextureAtlasSprite currentSprite = tex instanceof TextureAtlas atlas
+                ? atlas.getSprite(this.sprite.contents().name())
+                : this.sprite;
 
-        super.renderWidget(graphics, mouseX, mouseY, partialTick);
+        super.extractContents(graphics, mouseX, mouseY, partialTick);
 
-        // Draw the sprite as a flat square
         float size = width * 0.8f * (isHovered ? 1.1f : 1.0f);
         float x = getX() + width / 2.0f - size / 2.0f;
         float y = getY() + height / 2.0f - size / 2.0f;
 
-        int blitOffset = 0;
-        RenderSystem.setShaderTexture(0, sprite.atlasLocation());
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        Matrix4f matrix4f = graphics.pose().last().pose();
-        BufferBuilder bufferbuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        bufferbuilder.addVertex(matrix4f, x, y, (float) blitOffset).setUv(sprite.getU0(), sprite.getV0());
-        bufferbuilder.addVertex(matrix4f, x, y + size, (float) blitOffset).setUv(sprite.getU0(), sprite.getV1());
-        bufferbuilder.addVertex(matrix4f, x + size, y + size, (float) blitOffset).setUv(sprite.getU1(), sprite.getV1());
-        bufferbuilder.addVertex(matrix4f, x + size, y, (float) blitOffset).setUv(sprite.getU1(), sprite.getV0());
-        BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
+        TextureSetup setup = TextureSetup.singleTexture(tex.getTextureView(), tex.getSampler());
+        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+
+        GuiQuadRenderState.submit(graphics, RenderPipelines.GUI_TEXTURED, setup, x, y, x + size, y + size, builder -> {
+            builder.addVertexWith2DPose(pose, x, y).setUv(currentSprite.getU0(), currentSprite.getV0()).setColor(0xFFFFFFFF);
+            builder.addVertexWith2DPose(pose, x, y + size).setUv(currentSprite.getU0(), currentSprite.getV1()).setColor(0xFFFFFFFF);
+            builder.addVertexWith2DPose(pose, x + size, y + size).setUv(currentSprite.getU1(), currentSprite.getV1()).setColor(0xFFFFFFFF);
+            builder.addVertexWith2DPose(pose, x + size, y).setUv(currentSprite.getU1(), currentSprite.getV0()).setColor(0xFFFFFFFF);
+        });
     }
 }

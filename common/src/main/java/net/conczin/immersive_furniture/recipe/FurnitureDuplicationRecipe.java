@@ -1,11 +1,12 @@
 package net.conczin.immersive_furniture.recipe;
 
+import com.mojang.serialization.MapCodec;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.item.FurnitureItem;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -15,9 +16,10 @@ import static net.conczin.immersive_furniture.item.Items.CRAFTING_MATERIAL;
 import static net.conczin.immersive_furniture.item.Items.FURNITURE;
 
 public class FurnitureDuplicationRecipe extends CustomRecipe {
-    public FurnitureDuplicationRecipe(CraftingBookCategory category) {
-        super(category);
-    }
+    public static final FurnitureDuplicationRecipe INSTANCE = new FurnitureDuplicationRecipe();
+    public static final MapCodec<FurnitureDuplicationRecipe> MAP_CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, FurnitureDuplicationRecipe> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    public static final RecipeSerializer<FurnitureDuplicationRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
     @Override
     public boolean matches(CraftingInput input, Level level) {
@@ -51,7 +53,7 @@ public class FurnitureDuplicationRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider provider) {
+    public ItemStack assemble(CraftingInput input) {
         ItemStack template = findTemplate(input);
         if (template.isEmpty()) {
             return ItemStack.EMPTY;
@@ -89,12 +91,7 @@ public class FurnitureDuplicationRecipe extends CustomRecipe {
     }
 
     @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return width * height >= 2;
-    }
-
-    @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return Recipes.FURNITURE_DUPLICATION;
     }
 

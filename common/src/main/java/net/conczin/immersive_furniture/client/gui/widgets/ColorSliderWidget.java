@@ -1,9 +1,9 @@
 package net.conczin.immersive_furniture.client.gui.widgets;
 
-import com.mojang.math.Axis;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -24,22 +24,22 @@ public class ColorSliderWidget extends AbstractWidget {
         this.value = value;
     }
 
-    protected void drawInnerWidget(GuiGraphics graphics) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(getX(), getY() + getHeight(), 0);
-        graphics.pose().rotateAround(Axis.ZP.rotationDegrees(-90.0f), 0, 0, 0.0f);
+    protected void drawInnerWidget(GuiGraphicsExtractor graphics) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(getX(), getY() + getHeight());
+        graphics.pose().rotate((float) (-Math.PI / 2.0));
         graphics.fillGradient(
                 0, 0,
                 getHeight(), getWidth(),
                 color0, color1
         );
-        graphics.pose().popPose();
+        graphics.pose().popMatrix();
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         drawInnerWidget(graphics);
-        graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), 0xFF000000);
+        graphics.outline(getX(), getY(), getWidth(), getHeight(), 0xFF000000);
 
         // Selector
         int x = (int) (getX() + value * getWidth());
@@ -47,17 +47,17 @@ public class ColorSliderWidget extends AbstractWidget {
     }
 
     @Override
-    protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
-        update(mouseX);
-        super.onDrag(mouseX, mouseY, dragX, dragY);
+    protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
+        update(event.x());
+        super.onDrag(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isInArea(mouseX, mouseY)) {
-            update(mouseX);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (isInArea(event.x(), event.y())) {
+            update(event.x());
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private boolean isInArea(double mouseX, double mouseY) {

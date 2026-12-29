@@ -7,7 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.LinkedList;
 import java.util.List;
@@ -18,8 +18,8 @@ public class ParticlesComponent extends ListComponent {
     private static final int PARTICLE_START_Y = 23;
     private static final int PARTICLE_BOTTOM_MARGIN = 25;
 
-    List<ResourceLocation> allLocations = new LinkedList<>();
-    List<ResourceLocation> locations = new LinkedList<>();
+    List<Identifier> allLocations = new LinkedList<>();
+    List<Identifier> locations = new LinkedList<>();
     List<Button> buttons = new LinkedList<>();
 
     public ParticlesComponent(ArtisansWorkstationEditorScreen screen) {
@@ -65,7 +65,7 @@ public class ParticlesComponent extends ListComponent {
     void updateSearch() {
         allLocations = BuiltInRegistries.PARTICLE_TYPE.keySet().stream()
                 .filter(p -> Utils.search(searchBox.getValue(), p.toString()))
-                .sorted(ResourceLocation::compareTo)
+                .sorted(Identifier::compareTo)
                 .toList();
 
         page = Math.min(page, getPages() - 1);
@@ -77,7 +77,7 @@ public class ParticlesComponent extends ListComponent {
         for (int i = 0; i < buttons.size(); i++) {
             Button button = buttons.get(i);
             if (i < locations.size()) {
-                ResourceLocation location = locations.get(i);
+                Identifier location = locations.get(i);
                 Component message = Component.literal(Utils.capitalize(location));
                 button.setMessage(message);
 

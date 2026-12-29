@@ -1,65 +1,44 @@
 package net.conczin.immersive_furniture.client.model;
 
+import com.mojang.blaze3d.platform.Transparency;
+import com.mojang.math.OctahedralGroup;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.utils.CachedSupplier;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.block.dispatch.BlockModelRotation;
+import net.minecraft.client.renderer.block.dispatch.ModelState;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.*;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.cuboid.CuboidFace;
+import net.minecraft.client.resources.model.cuboid.CuboidModelElement;
+import net.minecraft.client.resources.model.cuboid.FaceBakery;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
+import net.minecraft.data.AtlasIds;
+import org.joml.Vector3fc;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.*;
 import java.util.function.Supplier;
 
 public class FurnitureModelBaker {
-    static class ModelBakerImpl implements ModelBaker {
-        ModelBakerImpl() {
+    private static final ModelBaker.Interner INTERNER = new ModelBaker.Interner() {
+        @Override
+        public Vector3fc vector(Vector3fc vector) {
+            return vector;
         }
 
         @Override
-        public UnbakedModel getModel(ResourceLocation location) {
-            // Unsafe, but my models do not contain overrides or parents.
-            //noinspection DataFlowIssue
-            return null;
+        public BakedQuad.MaterialInfo materialInfo(BakedQuad.MaterialInfo material) {
+            return material;
         }
-
-        @Override
-        public BakedModel bake(ResourceLocation location, ModelState transform) {
-            // Unsafe, but my models do not contain overrides or parents.
-            return null;
-        }
-
-        @SuppressWarnings("unused")
-        public BakedModel bake(ResourceLocation var1, ModelState var2, Function<Material, TextureAtlasSprite> var3) {
-            return null;
-        }
-
-        @SuppressWarnings("unused")
-        public Function<Material, TextureAtlasSprite> getModelTextureGetter() {
-            return null;
-        }
-
-        @SuppressWarnings("unused") // NeoForge compatibility
-        public UnbakedModel getTopLevelModel(ModelResourceLocation location) {
-            return null;
-        }
-
-        @SuppressWarnings("unused") // NeoForge compatibility
-        public BakedModel bakeUncached(UnbakedModel model, ModelState state, Function<Material, TextureAtlasSprite> sprites) {
-            return null;
-        }
-    }
-
-    private static final ModelBakerImpl modelBaker = new ModelBakerImpl();
-    private static final RandomSource random = RandomSource.create();
+    };
 
     private static final Object scratchBakeLock = new Object();
     private static ScratchBake pendingScratchBake;
@@ -72,40 +51,83 @@ public class FurnitureModelBaker {
         worker.start();
     }
 
+    private static ModelState modelStateForYRot(int yRot) {
+        return switch (Math.floorMod(yRot, 360)) {
+            case 90 -> BlockModelRotation.get(OctahedralGroup.BLOCK_ROT_Y_90);
+            case 180 -> BlockModelRotation.get(OctahedralGroup.BLOCK_ROT_Y_180);
+            case 270 -> BlockModelRotation.get(OctahedralGroup.BLOCK_ROT_Y_270);
+            default -> BlockModelRotation.IDENTITY;
+        };
+    }
+
     private static CompositeBakedModel bakeModel(DynamicAtlas atlas, CompositeBlockModel model, int yRot, int state) {
-        Map<RenderType, BakedModel> bakedModels = new LinkedHashMap<>();
-        for (RenderType type : model.models.get(state).keySet()) {
-            bakedModels.put(type, bakeModel(atlas, model, type, yRot, state));
+        Map<ChunkSectionLayer, QuadCollection> bakedModels = new LinkedHashMap<>();
+        Map<ChunkSectionLayer, List<CuboidModelElement>> stateMap = model.models.get(state);
+        if (stateMap != null) {
+            for (Map.Entry<ChunkSectionLayer, List<CuboidModelElement>> entry : stateMap.entrySet()) {
+                bakedModels.put(entry.getKey(), bakeLayer(atlas, model, entry.getKey(), entry.getValue(), yRot));
+            }
         }
         return new CompositeBakedModel(bakedModels);
     }
 
-    private static BakedModel bakeModel(DynamicAtlas atlas, CompositeBlockModel model, RenderType type, int yRot, int state) {
-        BakedModel bake = model.models.get(state).get(type).bake(modelBaker,
-                material -> atlas == DynamicAtlas.BAKED || !material.texture().getNamespace().equals("immersive_furniture") ? material.sprite() : atlas.sprite,
-                BlockModelRotation.by(0, yRot)
-        );
+    private static QuadCollection bakeLayer(DynamicAtlas atlas, CompositeBlockModel model, ChunkSectionLayer layer, List<CuboidModelElement> elements, int yRot) {
+        QuadCollection.Builder builder = new QuadCollection.Builder();
+        ModelState modelState = modelStateForYRot(yRot);
+        TextureAtlas blockAtlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+        RenderType itemRenderType = layer == ChunkSectionLayer.TRANSLUCENT
+                ? Sheets.translucentBlockItemSheet()
+                : Sheets.cutoutBlockItemSheet();
 
-        // Copy color and emission from elements
-        List<BakedQuad> quads = new ArrayList<>(bake.getQuads(null, null, random));
-        for (Direction direction : Direction.values()) {
-            quads.addAll(bake.getQuads(null, direction, random));
-        }
-        for (BakedQuad quad : quads) {
-            int[] vertices = quad.getVertices();
-            for (int i = 0; i < vertices.length; i += 8) {
-                FurnitureData.Element element = model.getElement(quad.getTintIndex());
-                vertices[i + 3] = element.color;
-                vertices[i + 6] = (element.emission << 20) | (element.emission << 4);
+        for (CuboidModelElement element : elements) {
+            for (Map.Entry<Direction, CuboidFace> faceEntry : element.faces().entrySet()) {
+                Direction direction = faceEntry.getKey();
+                CuboidFace face = faceEntry.getValue();
+                Material mat = model.textures.get(face.texture());
+                TextureAtlasSprite sprite;
+                if (atlas != DynamicAtlas.BAKED && mat != null && mat.sprite().getNamespace().equals("immersive_furniture")) {
+                    sprite = atlas.sprite;
+                } else {
+                    sprite = blockAtlas.getSprite(mat != null ? mat.sprite() : Common.locate("block/furniture"));
+                }
+
+                CuboidFace.UVs uvs = face.uvs();
+                if (uvs == null) {
+                    uvs = new CuboidFace.UVs(0, 0, 16, 16);
+                }
+
+                BakedQuad.MaterialInfo materialInfo = new BakedQuad.MaterialInfo(
+                        sprite,
+                        layer,
+                        itemRenderType,
+                        face.tintIndex(),
+                        element.shade(),
+                        element.lightEmission()
+                );
+
+                BakedQuad quad = FaceBakery.bakeQuad(
+                        INTERNER,
+                        element.from(),
+                        element.to(),
+                        uvs,
+                        face.rotation(),
+                        materialInfo,
+                        direction,
+                        modelState,
+                        element.rotation()
+                );
+
+                if (face.cullForDirection() == null) {
+                    builder.addUnculledFace(quad);
+                } else {
+                    Direction cullDir = Direction.rotate(modelState.transformation().getMatrix(), face.cullForDirection());
+                    builder.addCulledFace(cullDir, quad);
+                }
             }
         }
-
-        return bake;
+        return builder.build();
     }
 
-    /**
-     * Maintains a cached set of baked models for each rotation and state.
-     */
     public static class CachedBakedModelSet {
         private static final Supplier<CompositeBakedModel> EMPTY = () -> new CompositeBakedModel(Map.of());
 
@@ -127,14 +149,10 @@ public class FurnitureModelBaker {
         }
     }
 
-    /**
-     * Builds and bake in the background, returns only if already done.
-     */
     public static CompositeBakedModel getAsyncModel(FurnitureData data, DynamicAtlas atlas, int state) {
         String hash = data.getHash();
         if (atlas.knownFurniture.containsKey(hash)) {
             if (!atlas.bakeLock.tryLock()) {
-                // A bake is running, but models whose textures are already uploaded remain valid
                 CachedBakedModelSet cached = atlas.knownFurniture.get(hash);
                 return cached != null && atlas.isUploaded(cached.stateId) ? cached.get(0, state) : null;
             }
@@ -201,24 +219,15 @@ public class FurnitureModelBaker {
     private record ScratchBake(FurnitureData data, String hash, int state) {
     }
 
-    /**
-     * Builds the default state usually used for items or previews.
-     */
     public static CompositeBakedModel getModel(FurnitureData data, DynamicAtlas atlas) {
         return getModel(data, data.getHash(), atlas, 0, 0, true);
     }
 
-    /**
-     * Build, bake, and cache a specific state and rotation.
-     * Can return null if atlas is full unless forced.
-     */
     public static CompositeBakedModel getModel(FurnitureData data, String hash, DynamicAtlas atlas, int yRot, int state, boolean force) {
-        // Clearing the atlas during a bake would invalidate its texture coordinates.
         try (var ignored = atlas.bakeLock.acquire()) {
             CachedBakedModelSet cachedBakedModelSet = atlas.knownFurniture.get(hash);
             boolean exist = cachedBakedModelSet != null;
 
-            // The atlas is full, cannot continue
             if (!force && !exist && atlas.isFull()) {
                 return null;
             }
@@ -232,13 +241,11 @@ public class FurnitureModelBaker {
                 CompositeBlockModel model = FurnitureModelFactory.getModel(data, atlas);
                 atlas.uploadIfDirty();
 
-                // Only cache if neither the model nor the atlas cache changed mid-bake
                 CachedBakedModelSet modelSet = new CachedBakedModelSet(atlas, model);
                 if (generation == atlas.getCacheGeneration() && hash.equals(data.computeHash())) {
                     atlas.knownFurniture.put(hash, modelSet);
                 }
 
-                // Only add when forced or the atlas had space
                 if (force || !atlas.isFull() && atlas.getUsage() >= previousUsage) {
                     return modelSet.get(yRot, state);
                 } else {

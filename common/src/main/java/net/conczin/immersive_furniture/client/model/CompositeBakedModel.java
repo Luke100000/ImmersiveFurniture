@@ -1,86 +1,68 @@
 package net.conczin.immersive_furniture.client.model;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.ItemOverrides;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.SimpleBakedModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
 
-public class CompositeBakedModel implements BakedModel {
-    private final Map<RenderType, BakedModel> models;
-    private final BakedModel any;
-    private final List<BakedQuad> quads;
+public class CompositeBakedModel implements BlockStateModelPart {
+    private final Map<ChunkSectionLayer, QuadCollection> models;
+    private final List<BakedQuad> allQuads;
+    private final int materialFlags;
+    private final Material.Baked particleMaterial;
 
-    public CompositeBakedModel(Map<RenderType, BakedModel> models) {
+    public CompositeBakedModel(Map<ChunkSectionLayer, QuadCollection> models) {
         this.models = models;
-        this.any = models.values().stream().findAny().orElse(getMissing());
-
-        this.quads = models.values().stream()
-                .flatMap(model -> model.getQuads(null, null, RandomSource.create()).stream())
+        this.allQuads = models.values().stream()
+                .flatMap(q -> q.getAll().stream())
                 .toList();
+        int flags = 0;
+        for (QuadCollection q : models.values()) {
+            flags |= q.materialFlags();
+        }
+        this.materialFlags = flags;
+        TextureAtlas atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+        TextureAtlasSprite sprite = allQuads.isEmpty()
+                ? atlas.getSprite(MissingTextureAtlasSprite.getLocation())
+                : allQuads.getFirst().materialInfo().sprite();
+        this.particleMaterial = new Material.Baked(sprite, false);
     }
 
     @Override
-    public List<BakedQuad> getQuads(BlockState blockState, Direction direction, RandomSource randomSource) {
-        return quads;
+    public List<BakedQuad> getQuads(@Nullable Direction direction) {
+        if (direction == null) {
+            return allQuads;
+        }
+        return List.of();
     }
 
     @Override
     public boolean useAmbientOcclusion() {
-        return any.useAmbientOcclusion();
+        return false;
     }
 
     @Override
-    public boolean isGui3d() {
-        return any.isGui3d();
+    public Material.Baked particleMaterial() {
+        return particleMaterial;
     }
 
     @Override
-    public boolean usesBlockLight() {
-        return any.usesBlockLight();
+    public int materialFlags() {
+        return materialFlags;
     }
 
-    @Override
-    public boolean isCustomRenderer() {
-        return any.isCustomRenderer();
-    }
-
-    @Override
-    public TextureAtlasSprite getParticleIcon() {
-        return any.getParticleIcon();
-    }
-
-    @Override
-    public ItemTransforms getTransforms() {
-        return any.getTransforms();
-    }
-
-    @Override
-    public ItemOverrides getOverrides() {
-        return any.getOverrides();
-    }
-
-    private BakedModel getMissing() {
-        TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
-        TextureAtlasSprite sprite = atlas.getSprite(MissingTextureAtlasSprite.getLocation());
-        return new SimpleBakedModel(
-                List.of(), Map.of(), false, false, false, sprite, ItemTransforms.NO_TRANSFORMS, ItemOverrides.EMPTY
-        );
-    }
-
-    public Map<RenderType, BakedModel> getModels() {
+    public Map<ChunkSectionLayer, QuadCollection> getModels() {
         return models;
     }
 }

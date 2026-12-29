@@ -3,7 +3,7 @@ package net.conczin.immersive_furniture.client.gui.components;
 import net.conczin.immersive_furniture.client.gui.ArtisansWorkstationEditorScreen;
 import net.conczin.immersive_furniture.client.gui.widgets.LegacyImageButton;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -60,7 +60,7 @@ public abstract class ListComponent extends ScreenComponent {
 
     abstract void updateSearch();
 
-    public void render(GuiGraphics graphics) {
-        graphics.drawCenteredString(minecraft.font, String.format("%s / %S", page + 1, getPages()), leftPos + width / 2, topPos + height - 17, 0xFFFFFF);
+    public void render(GuiGraphicsExtractor graphics) {
+        graphics.centeredText(minecraft.font, String.format("%s / %S", page + 1, getPages()), leftPos + width / 2, topPos + height - 17, 0xFFFFFFFF);
     }
 }

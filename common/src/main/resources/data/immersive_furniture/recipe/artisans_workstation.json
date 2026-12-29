@@ -6,16 +6,8 @@
     "CCC"
   ],
   "key": {
-    "W": [
-      {
-        "item": "minecraft:crafting_table"
-      }
-    ],
-    "C": [
-      {
-        "item": "immersive_furniture:crafting_material"
-      }
-    ]
+    "W": "minecraft:crafting_table",
+    "C": "immersive_furniture:crafting_material"
   },
   "result": {
     "id": "immersive_furniture:artisans_workstation"

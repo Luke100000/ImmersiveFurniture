@@ -1,12 +1,12 @@
 package net.conczin.immersive_furniture.item;
 
+import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.block.*;
 import net.conczin.immersive_furniture.block.entity.FurnitureOffsetHolder;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.conczin.immersive_furniture.data.ServerFurnitureRegistry;
 import net.conczin.immersive_furniture.utils.SubBlockGrid;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -18,6 +18,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -26,8 +27,8 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public class FurnitureItem extends BlockItem {
     public static final DataComponentType<FurnitureData> FURNITURE = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "immersive_furniture:furniture", DataComponentType.<FurnitureData>builder()
@@ -45,10 +46,10 @@ public class FurnitureItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag tooltipFlag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
         FurnitureData data = getData(stack);
-        tooltip.addAll(data.getTooltip(Screen.hasShiftDown()));
-        super.appendHoverText(stack, context, tooltip, tooltipFlag);
+        data.getTooltip(Common.clientHandler.hasShiftDown()).forEach(builder);
+        super.appendHoverText(stack, context, display, builder, tooltipFlag);
     }
 
     public static FurnitureData getData(ItemStack stack) {
@@ -73,7 +74,7 @@ public class FurnitureItem extends BlockItem {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         // Because the client cannot predict what exact furniture type will be used, we skip here.
-        if (context.getLevel().isClientSide) {
+        if (context.getLevel().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
 

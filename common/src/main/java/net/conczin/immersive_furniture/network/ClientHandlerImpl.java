@@ -67,4 +67,9 @@ public class ClientHandlerImpl implements ClientHandler {
         furnitureSounds.clear();
     }
 
+    @Override
+    public boolean hasShiftDown() {
+        return Minecraft.getInstance().hasShiftDown();
+    }
+
 }

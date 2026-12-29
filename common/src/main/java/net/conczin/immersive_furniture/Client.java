@@ -11,11 +11,12 @@ import net.conczin.immersive_furniture.network.ClientHandlerImpl;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.InventoryMenu;
 
 public class Client {
     public static final String ATLAS_REFRESH_COMMAND = "/immersive_furniture_refresh_atlas";
@@ -77,9 +78,8 @@ public class Client {
                 .withStyle(style -> style
                         .withColor(ChatFormatting.AQUA)
                         .withUnderlined(true)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-                        .withHoverEvent(new HoverEvent(
-                                HoverEvent.Action.SHOW_TEXT,
+                        .withClickEvent(new ClickEvent.RunCommand(command))
+                        .withHoverEvent(new HoverEvent.ShowText(
                                 Component.translatable(translationKey + ".tooltip")
                         ))
                 );
@@ -99,8 +99,8 @@ public class Client {
 
     private static int getHardwareAtlasSize() {
         // Vanilla caches this GL limit on the render thread before loading sprites asynchronously.
-        return Integer.highestOneBit(Minecraft.getInstance().getModelManager()
-                .getAtlas(InventoryMenu.BLOCK_ATLAS).maxSupportedTextureSize());
+        return Integer.highestOneBit(Minecraft.getInstance().getAtlasManager()
+                .getAtlasOrThrow(AtlasIds.BLOCKS).maxSupportedTextureSize());
     }
 
     public static int getMaxAtlasSize() {

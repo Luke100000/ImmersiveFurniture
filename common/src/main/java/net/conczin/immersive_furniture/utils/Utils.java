@@ -3,7 +3,7 @@ package net.conczin.immersive_furniture.utils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.ByteArrayOutputStream;
@@ -46,7 +46,7 @@ public class Utils {
         return HexFormat.of().formatHex(hash);
     }
 
-    public static String capitalize(ResourceLocation location) {
+    public static String capitalize(Identifier location) {
         String fallback = capitalize(location.getPath());
         if (location.getPath().startsWith("block/")) {
             return Component.translatableWithFallback(

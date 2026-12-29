@@ -8,21 +8,21 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -40,7 +40,7 @@ public class FurnitureProxyBlock extends Block {
     public static final IntegerProperty OFFSET_X = IntegerProperty.create("offset_x", 0, 3);
     public static final IntegerProperty OFFSET_Y = IntegerProperty.create("offset_y", 0, 3);
     public static final IntegerProperty OFFSET_Z = IntegerProperty.create("offset_z", 0, 3);
-    public static final DirectionProperty FACING = BaseFurnitureBlock.FACING;
+    public static final EnumProperty<Direction> FACING = BaseFurnitureBlock.FACING;
     public static final BooleanProperty WATERLOGGED = BaseFurnitureBlock.WATERLOGGED;
 
     public FurnitureProxyBlock(Properties properties) {
@@ -100,20 +100,20 @@ public class FurnitureProxyBlock extends Block {
     }
 
     @Override
-    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+    protected int getLightDampening(BlockState state) {
         return 0;
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         return true;
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         // Let the mallet handle the click instead of sitting or toggling
         if (stack.is(Items.MALLET)) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
@@ -155,7 +155,7 @@ public class FurnitureProxyBlock extends Block {
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         // When proxy is destroyed, destroy the base block too if it exists
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockPos basePos = getBasePos(state, pos);
             BlockState baseState = getLoadedBlockState(level, basePos);
             if (baseState != null && baseState.getBlock() instanceof BaseFurnitureBlock furnitureBlock) {
@@ -169,7 +169,7 @@ public class FurnitureProxyBlock extends Block {
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction facing, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos currentPos, Direction facing, BlockPos facingPos, BlockState facingState, RandomSource random) {
         // Check if the base block exists, if not, remove this proxy
         BlockPos basePos = getBasePos(state, currentPos);
         BlockState baseState = getLoadedBlockState(level, basePos);
@@ -177,15 +177,15 @@ public class FurnitureProxyBlock extends Block {
             return Blocks.AIR.defaultBlockState();
         }
 
-        return super.updateShape(state, facing, facingState, level, currentPos, facingPos);
+        return super.updateShape(state, level, ticks, currentPos, facing, facingPos, facingState, random);
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         BlockPos basePos = getBasePos(state, pos);
         BlockState baseState = getLoadedBlockState(level, basePos);
         if (baseState != null && baseState.getBlock() instanceof BaseFurnitureBlock baseBlock) {
-            return baseBlock.getCloneItemStack(level, basePos, baseState);
+            return baseBlock.getCloneItemStack(level, basePos, baseState, includeData);
         }
         return ItemStack.EMPTY;
     }

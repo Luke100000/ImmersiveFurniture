@@ -5,7 +5,6 @@ import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.item.FurnitureItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +40,7 @@ public class EntityFurnitureBlock extends BaseFurnitureBlock implements EntityBl
         if (!player.isCrouching()) {
             if (level.getBlockEntity(pos) instanceof FurnitureBlockEntity blockEntity && blockEntity.getContainerSize() > 0) {
                 player.openMenu(blockEntity);
-                return InteractionResult.sidedSuccess(level.isClientSide);
+                return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
             }
         }
         return super.useWithoutItem(state, level, pos, player, hit);
@@ -75,18 +74,6 @@ public class EntityFurnitureBlock extends BaseFurnitureBlock implements EntityBl
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (state.is(newState.getBlock())) {
-            return;
-        }
-        BlockEntity blockEntity = level.getBlockEntity(pos);
-        if (blockEntity instanceof FurnitureBlockEntity) {
-            Containers.dropContents(level, pos, ((FurnitureBlockEntity) blockEntity).getItems());
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
-
-    @Override
     public BlockState toggleLight(FurnitureData data, BlockState state, Level level, BlockPos pos) {
         return state.setValue(LIGHT, data.toggleLight && state.getValue(ACTIVE) ? 0 : data.lightLevel);
     }
@@ -94,7 +81,7 @@ public class EntityFurnitureBlock extends BaseFurnitureBlock implements EntityBl
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof FurnitureBlockEntity furnitureBlockEntity) {
                 furnitureBlockEntity.setData(FurnitureItem.getData(stack));

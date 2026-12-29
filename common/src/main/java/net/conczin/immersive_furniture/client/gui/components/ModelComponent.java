@@ -7,7 +7,7 @@ import net.conczin.immersive_furniture.client.gui.widgets.StateImageButton;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -470,7 +470,7 @@ public class ModelComponent extends ScreenComponent {
     }
 
     private float getRotationStep() {
-        return Screen.hasShiftDown() ? 1.0f : 22.5f;
+        return Minecraft.getInstance().hasShiftDown() ? 1.0f : 22.5f;
     }
 
     private void rotate(float degrees) {
@@ -594,11 +594,11 @@ public class ModelComponent extends ScreenComponent {
         }
     }
 
-    public void render(GuiGraphics graphics) {
+    public void render(GuiGraphicsExtractor graphics) {
         FurnitureData.Element firstElement = screen.getFirstElement().orElse(null);
         if (firstElement == null) {
             // Titles
-            graphics.drawString(minecraft.font, SELECT_TITLE, leftPos + 6, topPos + 6, 0xFFFFFF);
+            graphics.text(minecraft.font, SELECT_TITLE, leftPos + 6, topPos + 6, 0xFFFFFFFF);
 
             int x = leftPos + 6 + 12;
             int y = topPos + 108;
@@ -606,29 +606,29 @@ public class ModelComponent extends ScreenComponent {
 
             // furniture dimension
             int dimY = topPos + 45;
-            graphics.drawCenteredString(minecraft.font, FURNITURE_DIMENSION_TITLE, leftPos + TOOLS_WIDTH / 2, dimY - 12, 0xFFFFFF);
-            graphics.drawCenteredString(minecraft.font, "X: " + screen.data.size.x, x + 8, dimY + 19, 0xFFFFFF);
-            graphics.drawCenteredString(minecraft.font, "Y: " + screen.data.size.y, x + 8 + spacing, dimY + 19, 0xFFFFFF);
-            graphics.drawCenteredString(minecraft.font, "Z: " + screen.data.size.z, x + 8 + spacing * 2, dimY + 19, 0xFFFFFF);
+            graphics.centeredText(minecraft.font, FURNITURE_DIMENSION_TITLE, leftPos + TOOLS_WIDTH / 2, dimY - 12, 0xFFFFFFFF);
+            graphics.centeredText(minecraft.font, "X: " + screen.data.size.x, x + 8, dimY + 19, 0xFFFFFFFF);
+            graphics.centeredText(minecraft.font, "Y: " + screen.data.size.y, x + 8 + spacing, dimY + 19, 0xFFFFFFFF);
+            graphics.centeredText(minecraft.font, "Z: " + screen.data.size.z, x + 8 + spacing * 2, dimY + 19, 0xFFFFFFFF);
 
             // Offset labels
-            graphics.drawCenteredString(minecraft.font, MOVE_FURNITURE_TITLE, leftPos + TOOLS_WIDTH / 2, y - 12, 0xFFFFFF);
-            graphics.drawString(minecraft.font, "X", x + 5, y + 19, 0xFFFFFF);
-            graphics.drawString(minecraft.font, "Y", x + 5 + spacing, y + 19, 0xFFFFFF);
-            graphics.drawString(minecraft.font, "Z", x + 5 + spacing * 2, y + 19, 0xFFFFFF);
+            graphics.centeredText(minecraft.font, MOVE_FURNITURE_TITLE, leftPos + TOOLS_WIDTH / 2, y - 12, 0xFFFFFFFF);
+            graphics.text(minecraft.font, "X", x + 5, y + 19, 0xFFFFFFFF);
+            graphics.text(minecraft.font, "Y", x + 5 + spacing, y + 19, 0xFFFFFFFF);
+            graphics.text(minecraft.font, "Z", x + 5 + spacing * 2, y + 19, 0xFFFFFFFF);
 
             // Outlines
             renderSmoothOutline(graphics, leftPos + 4, dimY - 15, width - 8, 62, 0x44000000);
             renderSmoothOutline(graphics, leftPos + 4, y - 15, width - 8, 62, 0x44000000);
         } else {
             // Titles
-            graphics.drawString(minecraft.font, POSITION_TITLE, leftPos + 6, topPos + 6, 0xFFFFFF);
+            graphics.text(minecraft.font, POSITION_TITLE, leftPos + 6, topPos + 6, 0xFFFFFFFF);
             if (isResizable(firstElement)) {
-                graphics.drawString(minecraft.font, SIZE_TITLE, leftPos + 6, topPos + 34, 0xFFFFFF);
+                graphics.text(minecraft.font, SIZE_TITLE, leftPos + 6, topPos + 34, 0xFFFFFFFF);
             }
-            graphics.drawString(minecraft.font, ROTATION_TITLE, leftPos + 6, topPos + 62, 0xFFFFFF);
+            graphics.text(minecraft.font, ROTATION_TITLE, leftPos + 6, topPos + 62, 0xFFFFFFFF);
             if (hasFlipRow()) {
-                graphics.drawString(minecraft.font, FLIP_TITLE, leftPos + 6, topPos + 94, 0xFFFFFF);
+                graphics.text(minecraft.font, FLIP_TITLE, leftPos + 6, topPos + 94, 0xFFFFFFFF);
             }
 
             // Outlines
@@ -640,7 +640,7 @@ public class ModelComponent extends ScreenComponent {
         renderSmoothOutline(graphics, leftPos + 4, topPos + height - 24, width - 8, 20, 0x44000000);
     }
 
-    public void renderSmoothOutline(GuiGraphics graphics, int x, int y, int width, int height, int color) {
+    public void renderSmoothOutline(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         graphics.fill(x + 1, y, x + width - 1, y + 1, color);
         graphics.fill(x + 1, y + height - 1, x + width - 1, y + height, color);
         graphics.fill(x, y + 1, x + 1, y + height - 1, color);

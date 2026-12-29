@@ -11,6 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -32,8 +34,8 @@ public record CraftRequest(FurnitureData data, boolean shift) implements Immersi
     @Override
     public void handle(Player e) {
         if (!isValid(data)) return;
-        if (!e.hasPermissions(Config.getInstance().requiredCraftingPermissionLevel)) {
-            e.displayClientMessage(Component.translatable("immersive_furniture.no_permission"), true);
+        if (!e.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(Config.getInstance().requiredCraftingPermissionLevel)))) {
+            e.sendOverlayMessage(Component.translatable("immersive_furniture.no_permission"));
             return;
         }
 
@@ -47,7 +49,7 @@ public record CraftRequest(FurnitureData data, boolean shift) implements Immersi
         if (amount == 0) return;
 
         if (available < cost * amount) {
-            e.displayClientMessage(Component.translatable("immersive_furniture.not_enough_material"), true);
+            e.sendOverlayMessage(Component.translatable("immersive_furniture.not_enough_material"));
         } else {
             if (!e.isCreative()) {
                 useResources(e, amount * cost);

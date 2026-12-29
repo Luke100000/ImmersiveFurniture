@@ -4,25 +4,31 @@ import net.conczin.immersive_furniture.data.ElementRotation;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.client.renderer.FaceInfo;
-import net.minecraft.client.renderer.block.model.BlockElementRotation;
+import net.minecraft.client.resources.model.cuboid.CuboidRotation;
 import net.minecraft.core.Direction;
-import org.joml.*;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 public class ClientModelUtils {
     public static float[] getShapeData(FurnitureData.Element element) {
         float[] fs = new float[Direction.values().length];
-        fs[FaceInfo.Constants.MIN_X] = element.from.x() / 16.0f;
-        fs[FaceInfo.Constants.MIN_Y] = element.from.y() / 16.0f;
-        fs[FaceInfo.Constants.MIN_Z] = element.from.z() / 16.0f;
-        fs[FaceInfo.Constants.MAX_X] = element.to.x() / 16.0f;
-        fs[FaceInfo.Constants.MAX_Y] = element.to.y() / 16.0f;
-        fs[FaceInfo.Constants.MAX_Z] = element.to.z() / 16.0f;
+        fs[FaceInfo.Extent.MIN_X.ordinal()] = element.from.x() / 16.0f;
+        fs[FaceInfo.Extent.MIN_Y.ordinal()] = element.from.y() / 16.0f;
+        fs[FaceInfo.Extent.MIN_Z.ordinal()] = element.from.z() / 16.0f;
+        fs[FaceInfo.Extent.MAX_X.ordinal()] = element.to.x() / 16.0f;
+        fs[FaceInfo.Extent.MAX_Y.ordinal()] = element.to.y() / 16.0f;
+        fs[FaceInfo.Extent.MAX_Z.ordinal()] = element.to.z() / 16.0f;
         return fs;
     }
 
     public static Vector3f getVertex(Direction facing, int vertex, float[] fs, ElementRotation rotation, Matrix4f transform) {
         FaceInfo.VertexInfo vertexInfo = FaceInfo.fromFacing(facing).getVertexInfo(vertex);
-        Vector3f vec = new Vector3f(fs[vertexInfo.xFace], fs[vertexInfo.yFace], fs[vertexInfo.zFace]);
+        Vector3f vec = new Vector3f(
+                fs[vertexInfo.xFace().ordinal()],
+                fs[vertexInfo.yFace().ordinal()],
+                fs[vertexInfo.zFace().ordinal()]
+        );
 
         if (rotation != null) {
             Quaternionf quaternionf = ModelUtils.getElementRotation(rotation);
@@ -47,17 +53,16 @@ public class ClientModelUtils {
         };
     }
 
-    public static BlockElementRotation toBlockElementRotation(ElementRotation rotation) {
-        ModelUtils.AxisAngle singleAxis = ModelUtils.toSingleAxis(rotation.angles(), Direction.Axis.Y);
-        BlockElementRotation result = new BlockElementRotation(
-                rotation.origin(),
-                singleAxis.axis(),
-                singleAxis.angle(),
-                rotation.rescale()
-        );
-        if (ModelUtils.isMultiAxis(rotation.angles())) {
-            ((MultiAxisRotation) (Object) result).immersiveFurniture$setRotation(ModelUtils.getElementRotation(rotation));
+    public static CuboidRotation toCuboidRotation(ElementRotation rotation) {
+        if (rotation == null) return null;
+        Vector3f angles = rotation.angles();
+        CuboidRotation.RotationValue value;
+        if (ModelUtils.isMultiAxis(angles)) {
+            value = new CuboidRotation.EulerXYZRotation(angles.x, angles.y, angles.z);
+        } else {
+            ModelUtils.AxisAngle singleAxis = ModelUtils.toSingleAxis(angles, Direction.Axis.Y);
+            value = new CuboidRotation.SingleAxisRotation(singleAxis.axis(), singleAxis.angle());
         }
-        return result;
+        return new CuboidRotation(rotation.origin(), value, rotation.rescale());
     }
 }

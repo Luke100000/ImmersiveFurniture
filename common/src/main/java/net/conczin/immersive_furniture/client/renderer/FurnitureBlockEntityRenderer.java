@@ -11,68 +11,119 @@ import net.conczin.immersive_furniture.client.model.DynamicAtlas;
 import net.conczin.immersive_furniture.client.model.FurnitureModelBaker;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static net.minecraft.world.level.SignalGetter.DIRECTIONS;
-
-public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implements BlockEntityRenderer<T> {
-    private final ItemRenderer itemRenderer;
+public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implements BlockEntityRenderer<T, FurnitureBlockEntityRenderer.FurnitureRenderState> {
+    private final ItemModelResolver itemModelResolver;
 
     public FurnitureBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        this.itemRenderer = context.getItemRenderer();
+        this.itemModelResolver = context.itemModelResolver();
+    }
+
+    public record DisplayItem(FurnitureData.Element element, ItemStackRenderState renderState) {
+    }
+
+    public static class FurnitureRenderState extends BlockEntityRenderState {
+        public @Nullable FurnitureData data;
+        public @Nullable BlockState blockState;
+        public boolean baked;
+        public final List<DisplayItem> displayItems = new ArrayList<>();
     }
 
     @Override
-    public void render(T blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        Common.entityRendersTotal++;
+    public FurnitureRenderState createRenderState() {
+        return new FurnitureRenderState();
+    }
 
-        FurnitureData data = blockEntity.getData();
-        if (data == null) return;
+    @Override
+    public void extractRenderState(T blockEntity, FurnitureRenderState state, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+        BlockEntityRenderer.super.extractRenderState(blockEntity, state, partialTicks, cameraPosition, breakProgress);
+        state.data = blockEntity.getData();
+        state.blockState = blockEntity.getBlockState();
+        state.displayItems.clear();
+        if (state.data == null) {
+            state.baked = false;
+            return;
+        }
+        state.baked = DynamicAtlas.BAKED.knownFurniture.containsKey(state.data.getHash());
+
+        int activeState = state.blockState.getValue(BaseFurnitureBlock.ACTIVE) ? 1 : 0;
+        Level level = blockEntity.getLevel();
+        int slot = 0;
+        for (FurnitureData.Element element : state.data.elements) {
+            if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(activeState)) {
+                ItemStack itemStack = blockEntity.getItem(slot);
+                if (!itemStack.isEmpty()) {
+                    ItemStackRenderState itemState = new ItemStackRenderState();
+                    itemModelResolver.updateForTopItem(itemState, itemStack, ItemDisplayContext.FIXED, level, null, slot);
+                    state.displayItems.add(new DisplayItem(element, itemState));
+                }
+                slot++;
+            }
+        }
+    }
+
+    @Override
+    public void submit(FurnitureRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
+        Common.entityRendersTotal++;
+        if (state.data == null || state.blockState == null) return;
 
         // Draw item slots
-        BlockState blockState = blockEntity.getBlockState();
-        int state = blockState.getValue(BaseFurnitureBlock.ACTIVE) ? 1 : 0;
-        if (hasItems(blockEntity, data, state)) {
+        if (!state.displayItems.isEmpty()) {
             poseStack.pushPose();
-            rotate(blockState, poseStack);
-            drawItems(itemRenderer, blockEntity.getLevel(), blockEntity, state, poseStack, buffer, packedLight, packedOverlay, data);
+            rotate(state.blockState, poseStack);
+            for (DisplayItem item : state.displayItems) {
+                submitDisplayItem(item.element(), item.renderState(), poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY);
+            }
             poseStack.popPose();
         }
 
-        // If the texture has been baked, we assume it got rendered via the block renderer
-        if (DynamicAtlas.BAKED.knownFurniture.containsKey(data.getHash())) {
+        // If the texture has been baked, it is rendered via the block renderer
+        if (state.baked) {
             return;
         }
 
-        // Otherwise render it expensively
+        // Otherwise render it via entity renderer
         Common.entityRenders++;
         poseStack.pushPose();
-        rotate(blockState, poseStack);
-        renderFurniture(blockState, poseStack, buffer, packedLight, packedOverlay, data);
+        rotate(state.blockState, poseStack);
+        submitFurniture(state.data, poseStack, submitNodeCollector, state.lightCoords, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
 
@@ -85,138 +136,113 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
         }
     }
 
-    public static boolean hasItems(FurnitureBlockEntity blockEntity, FurnitureData data, int state) {
-        int slot = 0;
-        for (FurnitureData.Element element : data.elements) {
-            if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(state)) {
-                ItemStack itemstack = blockEntity == null ? Items.APPLE.getDefaultInstance() : blockEntity.getItem(slot);
-                if (!itemstack.isEmpty()) {
-                    return true;
-                }
-                slot++;
-            }
+    public static void submitDisplayItem(FurnitureData.Element element, ItemStackRenderState itemState, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, int packedOverlay) {
+        Vector3f center = element.getCenter();
+        Quaternionf quaternion = ModelUtils.getElementRotation(element.getRotation());
+
+        poseStack.pushPose();
+        poseStack.translate(center.x / 16.0, center.y / 16.0, center.z / 16.0);
+        poseStack.mulPose(quaternion);
+        poseStack.scale(element.sprite.size, element.sprite.size, element.sprite.size);
+
+        AABB box = itemState.getModelBoundingBox();
+        if (element.sprite.align) {
+            poseStack.translate(0.0, -0.5 - box.minY, 0);
+        } else {
+            poseStack.translate(0.0, 0, box.minZ);
         }
-        return false;
+
+        itemState.submit(poseStack, collector, packedLight, packedOverlay, 0);
+        poseStack.popPose();
     }
 
-    public static void drawItems(ItemRenderer itemRenderer, Level level, FurnitureBlockEntity blockEntity, int state, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, FurnitureData data) {
+    public static void submitExampleItems(ItemModelResolver itemModelResolver, Level level, int activeState, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, int packedOverlay, FurnitureData data) {
         int slot = 0;
         for (FurnitureData.Element element : data.elements) {
-            if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(state)) {
-                ItemStack itemStack = blockEntity == null ? (
-                        slot % 4 == 0 ? Items.APPLE.getDefaultInstance()
-                                : slot % 4 == 1 ? Items.FURNACE.getDefaultInstance()
-                                : slot % 4 == 2 ? Items.DIAMOND_PICKAXE.getDefaultInstance()
-                                : Items.OAK_FENCE.getDefaultInstance()
-                ) : blockEntity.getItem(slot);
-                if (!itemStack.isEmpty()) {
-                    Vector3f center = element.getCenter();
-                    Quaternionf quaternion = ModelUtils.getElementRotation(element.getRotation());
-
-                    poseStack.pushPose();
-                    poseStack.translate(center.x / 16.0, center.y / 16.0, center.z / 16.0);
-                    poseStack.mulPose(quaternion);
-                    poseStack.scale(element.sprite.size, element.sprite.size, element.sprite.size);
-
-                    // Align the item by its y min bound
-                    BakedModel bakedmodel = itemRenderer.getModel(itemStack, level, null, slot);
-                    AABB box = ModelBoundingBoxFetcher.INSTANCE.getModelBoundingBox(bakedmodel);
-                    if (element.sprite.align) {
-                        poseStack.translate(0.0, -0.5 - box.minY, 0);
-                    } else {
-                        poseStack.translate(0.0, 0, box.minZ);
-                    }
-
-                    itemRenderer.render(itemStack, ItemDisplayContext.FIXED, false, poseStack, buffer, packedLight, packedOverlay, bakedmodel);
-                    poseStack.popPose();
-                }
+            if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(activeState)) {
+                ItemStack itemStack = slot % 4 == 0 ? Items.APPLE.getDefaultInstance()
+                        : slot % 4 == 1 ? Items.FURNACE.getDefaultInstance()
+                        : slot % 4 == 2 ? Items.DIAMOND_PICKAXE.getDefaultInstance()
+                        : Items.OAK_FENCE.getDefaultInstance();
+                ItemStackRenderState itemState = new ItemStackRenderState();
+                itemModelResolver.updateForTopItem(itemState, itemStack, ItemDisplayContext.FIXED, level, null, slot);
+                submitDisplayItem(element, itemState, poseStack, collector, packedLight, packedOverlay);
                 slot++;
             }
         }
     }
 
-    public static void renderFurniture(BlockState state, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, FurnitureData data) {
-        renderFurniture(state, poseStack, buffer, packedLight, packedOverlay, FurnitureModelBaker.getModel(data, DynamicAtlas.ENTITY), DynamicAtlas.ENTITY);
+    public static void submitFurniture(FurnitureData data, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, int packedOverlay) {
+        submitFurniture(data, poseStack, collector, packedLight, packedOverlay, FurnitureModelBaker.getModel(data, DynamicAtlas.ENTITY), DynamicAtlas.ENTITY);
     }
 
-    public static void renderFurniture(BlockState state, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, CompositeBakedModel bakedModel, DynamicAtlas atlas) {
-        // Render in two passes since; unliked baked textures, the textures can be on up to two atlases
+    public static void submitFurniture(FurnitureData data, PoseStack poseStack, SubmitNodeCollector collector, int packedLight, int packedOverlay, CompositeBakedModel bakedModel, DynamicAtlas atlas) {
         for (int i = 0; i < 2; i++) {
-            ResourceLocation location = i == 0 ? atlas.getLocation() : InventoryMenu.BLOCK_ATLAS;
-            for (Map.Entry<RenderType, BakedModel> entry : bakedModel.getModels().entrySet()) {
-                VertexConsumer consumer;
-                if (entry.getKey() == RenderType.cutout() || entry.getKey() == RenderType.cutoutMipped()) {
-                    consumer = buffer.getBuffer(RenderType.entityCutout(location));
-                } else if (entry.getKey() == RenderType.translucent()) {
-                    consumer = buffer.getBuffer(RenderType.entityTranslucentCull(location));
-                } else {
-                    consumer = buffer.getBuffer(RenderType.entitySolid(location));
-                }
-                renderModel(poseStack.last(), consumer, state, entry.getValue(), packedLight, packedOverlay, i == 1);
+            boolean blocksAtlas = i == 1;
+            Identifier location = blocksAtlas ? TextureAtlas.LOCATION_BLOCKS : atlas.getLocation();
+            for (Map.Entry<ChunkSectionLayer, QuadCollection> entry : bakedModel.getModels().entrySet()) {
+                RenderType renderType = switch (entry.getKey()) {
+                    case CUTOUT -> RenderTypes.entityCutout(location);
+                    case TRANSLUCENT -> RenderTypes.entityTranslucent(location);
+                    case SOLID -> RenderTypes.entitySolid(location);
+                };
+                QuadCollection collection = entry.getValue();
+                collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) ->
+                        renderQuadList(pose, consumer, collection.getAll(), packedLight, packedOverlay, blocksAtlas));
             }
         }
     }
 
-    private static final RandomSource randomsource = RandomSource.create();
-
-    private static void renderModel(PoseStack.Pose pose, VertexConsumer consumer, BlockState state, BakedModel model, int packedLight, int packedOverlay, boolean blocksAtlas) {
-        for (Direction direction : DIRECTIONS) {
-            renderQuadList(pose, consumer, model.getQuads(state, direction, randomsource), packedLight, packedOverlay, blocksAtlas);
+    public static void renderFurnitureImmediate(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, CompositeBakedModel bakedModel, DynamicAtlas atlas) {
+        for (int i = 0; i < 2; i++) {
+            boolean blocksAtlas = i == 1;
+            Identifier location = blocksAtlas ? TextureAtlas.LOCATION_BLOCKS : atlas.getLocation();
+            for (Map.Entry<ChunkSectionLayer, QuadCollection> entry : bakedModel.getModels().entrySet()) {
+                RenderType renderType = switch (entry.getKey()) {
+                    case CUTOUT -> RenderTypes.entityCutout(location);
+                    case TRANSLUCENT -> RenderTypes.entityTranslucent(location);
+                    case SOLID -> RenderTypes.entitySolid(location);
+                };
+                VertexConsumer consumer = buffer.getBuffer(renderType);
+                renderQuadList(poseStack.last(), consumer, entry.getValue().getAll(), packedLight, packedOverlay, blocksAtlas);
+            }
         }
-        renderQuadList(pose, consumer, model.getQuads(state, null, randomsource), packedLight, packedOverlay, blocksAtlas);
     }
 
     private static void renderQuadList(PoseStack.Pose pose, VertexConsumer consumer, List<BakedQuad> quads, int packedLight, int packedOverlay, boolean blocksAtlas) {
         for (BakedQuad quad : quads) {
-            ResourceLocation resourceLocation = quad.getSprite().atlasLocation();
-            if (resourceLocation.getNamespace().equals("minecraft") != blocksAtlas) continue;
+            Identifier atlasLocation = quad.materialInfo().sprite().atlasLocation();
+            boolean isDynamic = atlasLocation.getNamespace().equals(Common.MOD_ID);
+            if (isDynamic == blocksAtlas) continue;
             putBulkData(consumer, pose, quad, packedLight, packedOverlay);
         }
     }
 
-    // Vanillas putBulkData but pruned unused paths and inlines matrix multiplication
     static void putBulkData(VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad, int packedLight, int packedOverlay) {
-        int[] vertices = quad.getVertices();
-        Vec3i quadNormal = quad.getDirection().getNormal();
+        Vec3i quadNormal = quad.direction().getUnitVec3i();
         Matrix4f poseMatrix = pose.pose();
         Matrix3f normalMatrix = pose.normal();
 
-        int quadNormalX = quadNormal.getX();
-        int quadNormalY = quadNormal.getY();
-        int quadNormalZ = quadNormal.getZ();
-        float normalX = normalMatrix.m00() * quadNormalX + normalMatrix.m10() * quadNormalY + normalMatrix.m20() * quadNormalZ;
-        float normalY = normalMatrix.m01() * quadNormalX + normalMatrix.m11() * quadNormalY + normalMatrix.m21() * quadNormalZ;
-        float normalZ = normalMatrix.m02() * quadNormalX + normalMatrix.m12() * quadNormalY + normalMatrix.m22() * quadNormalZ;
+        int qnx = quadNormal.getX();
+        int qny = quadNormal.getY();
+        int qnz = quadNormal.getZ();
+        float normalX = normalMatrix.m00() * qnx + normalMatrix.m10() * qny + normalMatrix.m20() * qnz;
+        float normalY = normalMatrix.m01() * qnx + normalMatrix.m11() * qny + normalMatrix.m21() * qnz;
+        float normalZ = normalMatrix.m02() * qnx + normalMatrix.m12() * qny + normalMatrix.m22() * qnz;
 
-        float m00 = poseMatrix.m00();
-        float m01 = poseMatrix.m01();
-        float m02 = poseMatrix.m02();
-        float m10 = poseMatrix.m10();
-        float m11 = poseMatrix.m11();
-        float m12 = poseMatrix.m12();
-        float m20 = poseMatrix.m20();
-        float m21 = poseMatrix.m21();
-        float m22 = poseMatrix.m22();
-        float m30 = poseMatrix.m30();
-        float m31 = poseMatrix.m31();
-        float m32 = poseMatrix.m32();
-        int vertexCount = vertices.length / 8;
+        int emission = quad.materialInfo().lightEmission();
+        int quadLight = (emission << 20) | (emission << 4);
+        int light = blend(packedLight, quadLight);
 
-        for (int i = 0; i < vertexCount; ++i) {
-            int offset = i * 8;
-            float x = Float.intBitsToFloat(vertices[offset]);
-            float y = Float.intBitsToFloat(vertices[offset + 1]);
-            float z = Float.intBitsToFloat(vertices[offset + 2]);
-            float transformedX = m00 * x + m10 * y + m20 * z + m30;
-            float transformedY = m01 * x + m11 * y + m21 * z + m31;
-            float transformedZ = m02 * x + m12 * y + m22 * z + m32;
-
-            int color = vertices[offset + 3];
-            float u = Float.intBitsToFloat(vertices[offset + 4]);
-            float v = Float.intBitsToFloat(vertices[offset + 5]);
-            int light = blend(packedLight, vertices[offset + 6]);
-
-            consumer.addVertex(transformedX, transformedY, transformedZ, color, u, v, packedOverlay, light, normalX, normalY, normalZ);
+        for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
+            Vector3fc pos = quad.position(i);
+            float tx = poseMatrix.m00() * pos.x() + poseMatrix.m10() * pos.y() + poseMatrix.m20() * pos.z() + poseMatrix.m30();
+            float ty = poseMatrix.m01() * pos.x() + poseMatrix.m11() * pos.y() + poseMatrix.m21() * pos.z() + poseMatrix.m31();
+            float tz = poseMatrix.m02() * pos.x() + poseMatrix.m12() * pos.y() + poseMatrix.m22() * pos.z() + poseMatrix.m32();
+            long packedUv = quad.packedUV(i);
+            float u = UVPair.unpackU(packedUv);
+            float v = UVPair.unpackV(packedUv);
+            consumer.addVertex(tx, ty, tz, 0xFFFFFFFF, u, v, packedOverlay, light, normalX, normalY, normalZ);
         }
     }
 

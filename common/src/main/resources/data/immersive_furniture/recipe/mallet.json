@@ -7,15 +7,9 @@
     "S"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "C": {
-      "item": "immersive_furniture:crafting_material"
-    },
-    "S": {
-      "item": "minecraft:stick"
-    }
+    "I": "minecraft:iron_ingot",
+    "C": "immersive_furniture:crafting_material",
+    "S": "minecraft:stick"
   },
   "result": {
     "id": "immersive_furniture:mallet"

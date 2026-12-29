@@ -1,18 +1,17 @@
 {
   "required": true,
-  "minVersion": "0.7",
+  "minVersion": "0.8",
   "package": "net.conczin.immersive_furniture.mixin",
-  "refmap": "${mod_id}.refmap.json",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_25",
   "injectors": {
     "defaultRequire": 1
   },
   "mixins": ["ItemStackMixin", "LevelChunkMixin", "LivingEntityMixin"],
   "client": [
-    "client.BlockElementRotationMixin", "client.BlockModelShaperMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin", "client.FaceBakeryMixin",
-    "client.ItemModelShaperMixin", "client.ItemRendererMixin", "client.LevelRendererMixin",
-    "client.LivingEntityRendererMixin", "client.MinecraftMixin", "client.MultiPlayerGameModeMixin",
-    "client.SableFurnitureOutlineMixin",
-    "client.ScreenMixin", "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
+    "client.BlockStateModelSetMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin",
+    "client.GuiGraphicsExtractorMixin",
+    "client.LevelRendererMixin", "client.LivingEntityRendererMixin", "client.MinecraftMixin",
+    "client.MultiPlayerGameModeMixin", "client.ScreenMixin", "client.SpecialModelRenderersAccessor",
+    "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
   ]
 }

@@ -9,6 +9,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 public abstract class AbstractFurnitureBlockEntity extends BlockEntity implements FurnitureOffsetHolder {
     private int subOffsetX = DEFAULT_OFFSET;
@@ -59,32 +61,28 @@ public abstract class AbstractFurnitureBlockEntity extends BlockEntity implement
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putInt("SubOffsetX", subOffsetX);
-        tag.putInt("SubOffsetY", subOffsetY);
-        tag.putInt("SubOffsetZ", subOffsetZ);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putInt("SubOffsetX", subOffsetX);
+        output.putInt("SubOffsetY", subOffsetY);
+        output.putInt("SubOffsetZ", subOffsetZ);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
 
         int oldX = subOffsetX;
         int oldY = subOffsetY;
         int oldZ = subOffsetZ;
-        subOffsetX = loadOffset(tag, "SubOffsetX");
-        subOffsetY = loadOffset(tag, "SubOffsetY");
-        subOffsetZ = loadOffset(tag, "SubOffsetZ");
+        subOffsetX = clamp(input.getIntOr("SubOffsetX", DEFAULT_OFFSET));
+        subOffsetY = clamp(input.getIntOr("SubOffsetY", DEFAULT_OFFSET));
+        subOffsetZ = clamp(input.getIntOr("SubOffsetZ", DEFAULT_OFFSET));
 
-        if (level != null && level.isClientSide && (oldX != subOffsetX || oldY != subOffsetY || oldZ != subOffsetZ)) {
+        if (level != null && level.isClientSide() && (oldX != subOffsetX || oldY != subOffsetY || oldZ != subOffsetZ)) {
             BlockState state = getBlockState();
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
-    }
-
-    private static int loadOffset(CompoundTag tag, String key) {
-        return tag.contains(key) ? clamp(tag.getInt(key)) : DEFAULT_OFFSET;
     }
 
     @Override

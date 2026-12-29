@@ -3,7 +3,7 @@ package net.conczin.immersive_furniture.client;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.core.Direction;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
@@ -151,9 +151,9 @@ public class Utils {
     }
 
     public static float[] rgbToHsv(int color) {
-        float r = FastColor.ABGR32.red(color) / 255f;
-        float g = FastColor.ABGR32.green(color) / 255f;
-        float b = FastColor.ABGR32.blue(color) / 255f;
+        float r = ARGB.red(color) / 255f;
+        float g = ARGB.green(color) / 255f;
+        float b = ARGB.blue(color) / 255f;
         return rgbToHsv(r, g, b);
     }
 
@@ -210,7 +210,7 @@ public class Utils {
 
     public static int hsvToRgb(float h, float s, float v) {
         float[] rgb = hsvToRgbRaw(h, s, v);
-        return FastColor.ABGR32.color(
+        return ARGB.color(
                 255,
                 (int) (rgb[0] * 255),
                 (int) (rgb[1] * 255),

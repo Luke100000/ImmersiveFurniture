@@ -1,6 +1,5 @@
 package net.conczin.immersive_furniture.mixin;
 
-import dev.ryanhcode.sable.companion.SableCompanion;
 import net.conczin.immersive_furniture.InteractionManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,7 +75,6 @@ public abstract class LivingEntityMixin extends Entity {
                     interaction.pos().getY() + (double) interaction.offset().offset().y(),
                     interaction.pos().getZ() + (double) interaction.offset().offset().z()
             );
-            SableCompanion.INSTANCE.projectOutOfSubLevel(level(), position);
             setPos(position.x, position.y, position.z);
         }
     }

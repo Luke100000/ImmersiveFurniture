@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "immersive_furniture:item/furniture",
+    "model": {
+      "type": "immersive_furniture:furniture"
+    }
+  }
+}

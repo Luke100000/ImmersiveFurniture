@@ -11,7 +11,7 @@ import net.minecraft.ReportedException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -31,8 +31,8 @@ public class FurnitureDataManager {
     public static final Path gameRoot = Path.of("./immersive_furniture");
     public static Path worldRoot = Path.of("./immersive_furniture");
 
-    public static final Map<ResourceLocation, FurnitureData> DATA = new ConcurrentHashMap<>();
-    public static final Map<ResourceLocation, Object> REQUESTED_DATA = new ConcurrentHashMap<>();
+    public static final Map<Identifier, FurnitureData> DATA = new ConcurrentHashMap<>();
+    public static final Map<Identifier, Object> REQUESTED_DATA = new ConcurrentHashMap<>();
 
     private static final Set<String> alreadySaved = new ConcurrentSkipListSet<>();
 
@@ -48,7 +48,7 @@ public class FurnitureDataManager {
         FurnitureRegistry.INSTANCE.clear();
     }
 
-    private static File getFile(ResourceLocation id) {
+    private static File getFile(Identifier id) {
         // Most files are stored in the game root
         String path = id.getNamespace() + "/" + id.getPath() + ".nbt";
         File oldFile = gameRoot.resolve(path).toFile();
@@ -84,7 +84,7 @@ public class FurnitureDataManager {
         }
     }
 
-    public static List<ResourceLocation> getLocalFiles() {
+    public static List<Identifier> getLocalFiles() {
         File cache = new File("./immersive_furniture/local");
         File[] files = cache.listFiles();
         if (files == null) {
@@ -93,19 +93,19 @@ public class FurnitureDataManager {
         return Arrays.stream(files)
                 .filter(p -> p.getPath().endsWith(".nbt"))
                 .sorted((a, b) -> Long.compare(b.lastModified(), a.lastModified()))
-                .map(p -> ResourceLocation.fromNamespaceAndPath("local", p.getName().replace(".nbt", "")))
+                .map(p -> Identifier.fromNamespaceAndPath("local", p.getName().replace(".nbt", "")))
                 .toList();
     }
 
-    public static ResourceLocation getSafeLocalLocation(FurnitureData data) {
-        return ResourceLocation.fromNamespaceAndPath("local", toSafeName(data.name.toLowerCase(Locale.ROOT)));
+    public static Identifier getSafeLocalLocation(FurnitureData data) {
+        return Identifier.fromNamespaceAndPath("local", toSafeName(data.name.toLowerCase(Locale.ROOT)));
     }
 
     public static boolean localFileExists(FurnitureData data) {
         return getFile(getSafeLocalLocation(data)).exists();
     }
 
-    public static void deleteLocalFile(ResourceLocation location) {
+    public static void deleteLocalFile(Identifier location) {
         delete(getFile(location));
     }
 
@@ -113,7 +113,7 @@ public class FurnitureDataManager {
         save(data, getSafeLocalLocation(data));
     }
 
-    public static void save(FurnitureData data, ResourceLocation id) {
+    public static void save(FurnitureData data, Identifier id) {
         File cache = getFile(id);
         try {
             NbtIo.writeCompressed(data.toTag(), cache.toPath());
@@ -132,14 +132,14 @@ public class FurnitureDataManager {
         String hash = data.getHash();
         if (alreadySaved.contains(hash)) return;
         alreadySaved.add(hash);
-        FurnitureDataManager.save(data, ResourceLocation.fromNamespaceAndPath("hash", data.getHash()));
+        FurnitureDataManager.save(data, Identifier.fromNamespaceAndPath("hash", data.getHash()));
     }
 
     /**
      * Fetches from cached or hash storage in situations where it's not fully clear whether the call comes from a server or client.
      */
     public static FurnitureData getData(String hash) {
-        ResourceLocation cachedLocation = ResourceLocation.fromNamespaceAndPath("cache", hash);
+        Identifier cachedLocation = Identifier.fromNamespaceAndPath("cache", hash);
         if (DATA.containsKey(cachedLocation)) {
             return DATA.get(cachedLocation);
         }
@@ -150,17 +150,17 @@ public class FurnitureDataManager {
      * Client-sided access via cache, fetches from the server when not available.
      */
     public static FurnitureData getCachedData(String hash) {
-        return getData(ResourceLocation.fromNamespaceAndPath("cache", hash));
+        return getData(Identifier.fromNamespaceAndPath("cache", hash));
     }
 
     /**
      * Server-sided access via hash storage.
      */
     public static FurnitureData getHashData(String hash) {
-        return getData(ResourceLocation.fromNamespaceAndPath("hash", hash));
+        return getData(Identifier.fromNamespaceAndPath("hash", hash));
     }
 
-    public static FurnitureData getData(ResourceLocation id) {
+    public static FurnitureData getData(Identifier id) {
         if (!DATA.containsKey(id) && !REQUESTED_DATA.containsKey(id)) {
             Object request = new Object();
             if (REQUESTED_DATA.putIfAbsent(id, request) != null) {

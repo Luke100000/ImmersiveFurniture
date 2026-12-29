@@ -1,23 +1,26 @@
 package net.conczin.immersive_furniture.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
 import net.conczin.immersive_furniture.mixin.client.SpriteContentsAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
 
 public class AtlasSprite {
     private static int lastBakedAtlasId = -1;
     private static SpriteContents lastBakedSpriteContents;
 
     public static void syncBakedAtlas() {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(AtlasSprite::syncBakedAtlas);
+        if (!RenderSystem.isOnRenderThread()) {
+            Minecraft.getInstance().execute(AtlasSprite::syncBakedAtlas);
             return;
         }
         if (DynamicAtlas.BAKED.getUsage() == 0) {
@@ -25,10 +28,11 @@ public class AtlasSprite {
         }
 
         // Fetch sprite
-        ResourceLocation location = Common.locate("block/furniture");
-        TextureAtlasSprite sprite = Minecraft.getInstance()
-                .getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
-                .apply(location);
+        Identifier location = Common.locate("block/furniture");
+        TextureAtlas atlas = Minecraft.getInstance()
+                .getAtlasManager()
+                .getAtlasOrThrow(AtlasIds.BLOCKS);
+        TextureAtlasSprite sprite = atlas.getSprite(location);
         if (!sprite.contents().name().equals(location)) {
             return;
         }
@@ -53,25 +57,32 @@ public class AtlasSprite {
             mipTheMap(content[i - 1], content[i], 0, 0, contents.width() >> i, contents.height() >> i);
         }
 
-        // Upload
-        Minecraft.getInstance().getTextureManager().getTexture(InventoryMenu.BLOCK_ATLAS).bind();
-        upload(sprite.getX(), sprite.getY(), contents.width(), contents.height(), content);
+        // Upload via Blaze3D CommandEncoder (works on both OpenGL and Vulkan backends)
+        GpuTexture destination = atlas.getTexture();
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        for (int i = 0; i < content.length; ++i) {
+            encoder.writeToTexture(
+                    destination,
+                    content[i],
+                    i,
+                    0,
+                    sprite.getX() >> i,
+                    sprite.getY() >> i,
+                    contents.width() >> i,
+                    contents.height() >> i,
+                    0,
+                    0
+            );
+        }
 
         lastBakedAtlasId = atlasId;
         lastBakedSpriteContents = sprite.contents();
     }
 
-    private static void upload(int x, int y, int width, int height, NativeImage[] atlasData) {
-        for (int i = 0; i < atlasData.length; ++i) {
-            atlasData[i].upload(i, x >> i, y >> i, 0, 0, width >> i, height >> i, atlasData.length > 1, false);
-        }
-    }
-
     private static void copyRect(NativeImage source, NativeImage destination, int xTo, int yTo, int width, int height) {
         for (int i = 0; i < height; ++i) {
             for (int j = 0; j < width; ++j) {
-                int m = source.getPixelRGBA(j, i);
-                destination.setPixelRGBA(xTo + j, yTo + i, m);
+                destination.setPixel(xTo + j, yTo + i, source.getPixel(j, i));
             }
         }
     }
@@ -82,7 +93,7 @@ public class AtlasSprite {
             r += (c >> 16) & 0xFF;
             g += (c >> 8) & 0xFF;
             b += c & 0xFF;
-            a = Math.max(a, (c >> 24) & 0xFF);
+            a = Math.max(a, (c >>> 24) & 0xFF);
         }
         r /= colors.length;
         g /= colors.length;
@@ -94,12 +105,12 @@ public class AtlasSprite {
         for (int i = 0; i < height; ++i) {
             for (int j = 0; j < width; ++j) {
                 int m = blend(
-                        source.getPixelRGBA(j * 2, i * 2),
-                        source.getPixelRGBA(j * 2 + 1, i * 2),
-                        source.getPixelRGBA(j * 2, i * 2 + 1),
-                        source.getPixelRGBA(j * 2 + 1, i * 2 + 1)
+                        source.getPixel(j * 2, i * 2),
+                        source.getPixel(j * 2 + 1, i * 2),
+                        source.getPixel(j * 2, i * 2 + 1),
+                        source.getPixel(j * 2 + 1, i * 2 + 1)
                 );
-                destination.setPixelRGBA(xTo + j, yTo + i, m);
+                destination.setPixel(xTo + j, yTo + i, m);
             }
         }
     }

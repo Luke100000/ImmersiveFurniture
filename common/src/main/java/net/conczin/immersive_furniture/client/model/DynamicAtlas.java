@@ -9,8 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.resources.metadata.animation.FrameSize;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceMetadata;
+import net.minecraft.resources.Identifier;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +28,7 @@ public class DynamicAtlas extends DynamicTexture {
     boolean full;
     int allocated;
     int size;
-    ResourceLocation location;
+    Identifier location;
     List<Quad> quads = new LinkedList<>();
 
     public Map<String, FurnitureModelBaker.CachedBakedModelSet> knownFurniture = new ConcurrentHashMap<>();
@@ -40,7 +39,7 @@ public class DynamicAtlas extends DynamicTexture {
     private boolean dirty = false;
 
     public DynamicAtlas(int size, String name) {
-        super(Math.min(size, Client.getMaxAtlasSize()), Math.min(size, Client.getMaxAtlasSize()), false);
+        super(() -> "immersive_furniture_atlas/" + name, Math.min(size, Client.getMaxAtlasSize()), Math.min(size, Client.getMaxAtlasSize()), false);
 
         this.size = Objects.requireNonNull(getPixels()).getWidth();
 
@@ -48,7 +47,7 @@ public class DynamicAtlas extends DynamicTexture {
         location = Common.locate("immersive_furniture_atlas/" + name);
         Minecraft.getInstance().getTextureManager().register(location, this);
 
-        SpriteContents contents = new SpriteContents(location, new FrameSize(this.size, this.size), Objects.requireNonNull(getPixels()), ResourceMetadata.EMPTY);
+        SpriteContents contents = new SpriteContents(location, new FrameSize(this.size, this.size), Objects.requireNonNull(getPixels()));
         sprite = new TextureAtlasSpriteAccessor(location, contents, this.size, this.size, 0, 0);
 
         clear();
@@ -149,7 +148,7 @@ public class DynamicAtlas extends DynamicTexture {
         return (float) allocated / (size * size);
     }
 
-    public ResourceLocation getLocation() {
+    public Identifier getLocation() {
         return location;
     }
 
@@ -163,7 +162,7 @@ public class DynamicAtlas extends DynamicTexture {
     }
 
     public void uploadIfDirty() {
-        if (dirty && RenderSystem.isOnRenderThreadOrInit()) {
+        if (dirty && RenderSystem.isOnRenderThread()) {
             this.upload();
             dirty = false;
             uploadedStateId = lastStateId;

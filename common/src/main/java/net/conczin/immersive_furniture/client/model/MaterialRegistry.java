@@ -1,7 +1,7 @@
 package net.conczin.immersive_furniture.client.model;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,22 +12,22 @@ import java.util.Map;
 public class MaterialRegistry {
     public static final MaterialRegistry INSTANCE = new MaterialRegistry();
 
-    private volatile Map<ResourceLocation, MaterialSource> materials;
+    private volatile Map<Identifier, MaterialSource> materials;
 
     public void sync() {
         materials = null;
     }
 
-    public MaterialSource getMaterial(ResourceLocation location) {
+    public MaterialSource getMaterial(Identifier location) {
         return location == null ? null : getMaterials().get(location);
     }
 
-    public boolean hasMaterial(ResourceLocation location) {
+    public boolean hasMaterial(Identifier location) {
         return getMaterial(location) != null;
     }
 
-    public Map<ResourceLocation, MaterialSource> getMaterials() {
-        Map<ResourceLocation, MaterialSource> current = materials;
+    public Map<Identifier, MaterialSource> getMaterials() {
+        Map<Identifier, MaterialSource> current = materials;
         if (current == null) {
             current = scan();
             materials = current;
@@ -35,8 +35,8 @@ public class MaterialRegistry {
         return current;
     }
 
-    private static Map<ResourceLocation, MaterialSource> scan() {
-        Map<ResourceLocation, MaterialSource> materials = new HashMap<>();
+    private static Map<Identifier, MaterialSource> scan() {
+        Map<Identifier, MaterialSource> materials = new HashMap<>();
         for (Block block : BuiltInRegistries.BLOCK) {
             BlockState state = block.defaultBlockState();
             if (state.getRenderShape() == RenderShape.MODEL) {

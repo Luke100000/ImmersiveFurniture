@@ -2,11 +2,12 @@ package net.conczin.immersive_furniture.client.gui.widgets;
 
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.Utils;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -76,34 +77,27 @@ public class HSVColorPicker extends AbstractWidget {
     private void update() {
         color = Utils.hsvToRgb(hue, saturation, value);
         saturationSlider.setColor(
-                0xFF000000 + Utils.hsvToRgb(hue, 0.0f, 1.0f),
-                0xFF000000 + Utils.hsvToRgb(hue, 1.0f, 1.0f)
+                0xFF000000 | (Utils.hsvToRgb(hue, 0.0f, 1.0f) & 0xFFFFFF),
+                0xFF000000 | (Utils.hsvToRgb(hue, 1.0f, 1.0f) & 0xFFFFFF)
         );
         valueSlider.setColor(
                 0xFF000000,
-                0xFF000000 + Utils.hsvToRgb(hue, 1.0f, 1.0f)
+                0xFF000000 | (Utils.hsvToRgb(hue, 1.0f, 1.0f) & 0xFFFFFF)
         );
 
-        callback.accept(FastColor.ARGB32.color(
-                255,
-                FastColor.ABGR32.red(color),
-                FastColor.ABGR32.green(color),
-                FastColor.ABGR32.blue(color)
-        ));
+        callback.accept(ARGB.color(255, ARGB.red(color), ARGB.green(color), ARGB.blue(color)));
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
     }
 
     @Override
     protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
-
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         return false;
     }
 

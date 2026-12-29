@@ -5,24 +5,27 @@ import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.mixin.client.SpriteContentsAccessor;
 import net.conczin.immersive_furniture.utils.Utils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 @SuppressWarnings("SuspiciousNameCombination")
 public record MaterialSource(
-        ResourceLocation location,
+        Identifier location,
         RotatedMaterial down,
         RotatedMaterial up,
         RotatedMaterial north,
@@ -31,7 +34,7 @@ public record MaterialSource(
         RotatedMaterial east
 ) {
     public static final MaterialSource DEFAULT = new MaterialSource(
-            ResourceLocation.withDefaultNamespace("oak_log"),
+            Identifier.withDefaultNamespace("oak_log"),
             new RotatedMaterial("minecraft:block/oak_log_top"),
             new RotatedMaterial("minecraft:block/oak_log_top"),
             new RotatedMaterial("minecraft:block/oak_log"),
@@ -67,25 +70,32 @@ public record MaterialSource(
     private static final RandomSource random = RandomSource.create();
 
     public static MaterialSource create(BlockState state) {
-        BakedModel model = Minecraft.getInstance().getModelManager().getBlockModelShaper().getBlockModel(state);
+        BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state);
+        List<BlockStateModelPart> parts = new ArrayList<>();
+        model.collectParts(random, parts);
+        if (parts.isEmpty()) return null;
 
         Map<Direction, RotatedMaterial> materials = new HashMap<>();
         for (Direction direction : Direction.values()) {
-            List<BakedQuad> quads = model.getQuads(state, direction, random);
+            List<BakedQuad> quads = new ArrayList<>();
+            for (BlockStateModelPart part : parts) {
+                quads.addAll(part.getQuads(direction));
+            }
             if (quads.size() != 1) return null;
 
-            TextureAtlasSprite sprite = quads.get(0).getSprite();
+            BakedQuad quad = quads.getFirst();
+            TextureAtlasSprite sprite = quad.materialInfo().sprite();
             int width = sprite.contents().width();
             int height = sprite.contents().height();
             if (width != height || Integer.bitCount(width) != 1) return null;
 
-            int rotation = getRotation(quads);
+            int rotation = getRotation(quad);
 
-            ResourceLocation name = sprite.contents().name();
+            Identifier name = sprite.contents().name();
             materials.put(direction, new RotatedMaterial(sprite.atlasLocation(), name, rotation));
         }
 
-        ResourceLocation name = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        Identifier name = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return new MaterialSource(
                 name,
                 materials.get(Direction.DOWN),
@@ -97,12 +107,11 @@ public record MaterialSource(
         );
     }
 
-    private static int getRotation(List<BakedQuad> quads) {
-        int[] v = quads.get(0).getVertices();
-        float u0 = Float.intBitsToFloat(v[4]);
-        float v0 = Float.intBitsToFloat(v[5]);
-        float u1 = Float.intBitsToFloat(v[16 + 4]);
-        float v1 = Float.intBitsToFloat(v[16 + 5]);
+    private static int getRotation(BakedQuad quad) {
+        float u0 = UVPair.unpackU(quad.packedUV0());
+        float v0 = UVPair.unpackV(quad.packedUV0());
+        float u1 = UVPair.unpackU(quad.packedUV2());
+        float v1 = UVPair.unpackV(quad.packedUV2());
 
         int rotation = 0;
         if (u0 > u1) {
@@ -220,6 +229,6 @@ public record MaterialSource(
             y = temp;
         }
 
-        return texture.getPixelRGBA(x, y);
+        return texture.getPixel(x, y);
     }
 }

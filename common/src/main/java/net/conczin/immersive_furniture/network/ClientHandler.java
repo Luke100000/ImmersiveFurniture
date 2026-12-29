@@ -26,4 +26,8 @@ public interface ClientHandler {
     default void stopAllFurnitureSounds() {
 
     }
+
+    default boolean hasShiftDown() {
+        return false;
+    }
 }

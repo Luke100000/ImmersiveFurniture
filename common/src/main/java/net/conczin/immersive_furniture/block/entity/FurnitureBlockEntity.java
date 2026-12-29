@@ -19,7 +19,11 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.Containers;
+import net.minecraft.world.entity.ContainerUser;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.function.Supplier;
 
@@ -38,37 +42,42 @@ public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implement
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
 
         this.items.clear();
-        ContainerHelper.loadAllItems(tag, this.items, registries);
+        ContainerHelper.loadAllItems(input, this.items);
 
-        if (tag.contains(FURNITURE)) {
-            this.data = new FurnitureData(tag.getCompound(FURNITURE));
-        } else if (tag.contains(FURNITURE_HASH)) {
-            // Delay loading
-            hash = tag.getString(FURNITURE_HASH);
-        }
+        input.read(FURNITURE, CompoundTag.CODEC).ifPresentOrElse(
+                tag -> this.data = new FurnitureData(tag),
+                () -> input.getString(FURNITURE_HASH).ifPresent(h -> this.hash = h)
+        );
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
 
-        ContainerHelper.saveAllItems(tag, this.items, registries);
+        ContainerHelper.saveAllItems(output, this.items);
 
         // A full save needs the data behind a not yet resolved hash
         FurnitureData data = compact ? this.data : getData();
         if (data != null) {
             if (compact) {
                 FurnitureDataManager.saveHashData(data);
-                tag.putString(FURNITURE_HASH, data.getHash());
+                output.putString(FURNITURE_HASH, data.getHash());
             } else {
-                tag.put(FURNITURE, data.toTag());
+                output.store(FURNITURE, CompoundTag.CODEC, data.toTag());
             }
         } else if (hash != null) {
-            tag.putString(FURNITURE_HASH, hash);
+            output.putString(FURNITURE_HASH, hash);
+        }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null) {
+            Containers.dropContents(level, pos, this.items);
         }
     }
 
@@ -91,7 +100,7 @@ public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implement
 
     public FurnitureData getData() {
         if (hash != null) {
-            if (level != null && level.isClientSide) {
+            if (level != null && level.isClientSide()) {
                 data = FurnitureDataManager.getCachedData(hash);
             } else {
                 data = FurnitureDataManager.getData(hash);
@@ -192,15 +201,15 @@ public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implement
     }
 
     @Override
-    public void startOpen(Player player) {
-        if (!this.remove && !player.isSpectator()) {
+    public void startOpen(ContainerUser user) {
+        if (!this.remove && !(user instanceof Player player && player.isSpectator())) {
             FurnitureBlockEntity.this.playSound(SoundEvents.BARREL_OPEN);
         }
     }
 
     @Override
-    public void stopOpen(Player player) {
-        if (!this.remove && !player.isSpectator()) {
+    public void stopOpen(ContainerUser user) {
+        if (!this.remove && !(user instanceof Player player && player.isSpectator())) {
             FurnitureBlockEntity.this.playSound(SoundEvents.BARREL_CLOSE);
         }
     }
@@ -210,7 +219,7 @@ public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implement
         double d = (double) this.worldPosition.getX() + 0.5;
         double e = (double) this.worldPosition.getY() + 0.5;
         double f = (double) this.worldPosition.getZ() + 0.5;
-        this.level.playSound(null, d, e, f, sound, SoundSource.BLOCKS, 0.5f, this.level.random.nextFloat() * 0.1f + 0.9f);
+        this.level.playSound(null, d, e, f, sound, SoundSource.BLOCKS, 0.5f, this.level.getRandom().nextFloat() * 0.1f + 0.9f);
     }
 
     @Override

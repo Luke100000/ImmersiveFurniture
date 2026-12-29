@@ -1,7 +1,7 @@
 package net.conczin.immersive_furniture;
 
 import net.conczin.immersive_furniture.network.ClientHandler;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -31,11 +31,11 @@ public final class Common {
     public static int entityRenders = 0;
     public static int entityRendersLast = 0;
 
-    public static ResourceLocation locate(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    public static Identifier locate(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
     public interface RegisterHelper<T> {
-        void register(ResourceLocation name, T value);
+        void register(Identifier name, T value);
     }
 }

@@ -18,7 +18,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -29,14 +28,17 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -44,12 +46,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
 public abstract class BaseFurnitureBlock extends Block implements SimpleWaterloggedBlock {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
@@ -58,10 +61,10 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         // Let the mallet handle the click instead of sitting or toggling
         if (stack.is(Items.MALLET)) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
@@ -94,7 +97,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
             consume = trigger(data, state, level, pos, data.toggleWithRightClick) || consume;
 
-            return consume ? InteractionResult.sidedSuccess(level.isClientSide) : InteractionResult.PASS;
+            return consume ? (level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER) : InteractionResult.PASS;
         } else {
             return InteractionResult.PASS;
         }
@@ -122,7 +125,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
                 if (maxDist <= 0 || dist < maxDist * maxDist) Network.sendToPlayer(message, p);
             });
             consume = true;
-        } else if (level.isClientSide && hasInteractEffects) {
+        } else if (level.isClientSide() && hasInteractEffects) {
             consume = true;
         }
 
@@ -144,7 +147,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     }
 
     private static void startSleeping(BlockPos pos, Player player, FurnitureData.PoseOffset offset) {
-        if (player.level().isClientSide) return;
+        if (player.level().isClientSide()) return;
 
         // Get sub-offset from block entity and apply it to the pose offset
         FurnitureData.PoseOffset adjustedOffset = offset;
@@ -160,23 +163,23 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
         if (player instanceof ServerPlayer serverPlayer) {
             PoseOffsetMessage message = new PoseOffsetMessage(pos, adjustedOffset, serverPlayer);
-            Network.sendToAllPlayers(serverPlayer.serverLevel().getServer(), message);
+            Network.sendToAllPlayers(serverPlayer.level().getServer(), message);
         }
 
         player.startSleepInBed(pos).ifLeft(problem -> {
-            if (problem.getMessage() != null) {
-                player.displayClientMessage(problem.getMessage(), true);
+            if (problem.message() != null) {
+                player.sendOverlayMessage(problem.message());
             }
         });
 
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.setRespawnPosition(player.level().dimension(), pos, player.getYRot(), true, true);
+            serverPlayer.setRespawnPosition(new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(player.level().dimension(), pos, player.getYRot(), player.getXRot()), true), true);
         }
     }
 
     private static void startSitting(FurnitureData data, Level level, BlockPos pos, Direction direction, Player player, FurnitureData.PoseOffset offset) {
         // Create an entity to fake sitting
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             // Get sub-offset from block entity
             Vec3 subOffset = getSubOffset(level, pos);
 
@@ -191,7 +194,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
             player.startRiding(sittingEntity);
             sittingEntity.clampRotation(player);
         }
-        player.hasImpulse = true;
+        player.needsSync = true;
     }
 
     abstract public FurnitureData getData(BlockState state, BlockGetter level, BlockPos pos);
@@ -207,11 +210,11 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     }
 
     @Override
-    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
         if (state.getValue(WATERLOGGED)) {
-            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
-        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+        return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
     }
 
     @Override
@@ -265,7 +268,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         ItemStack itemStack = new ItemStack(asItem());
         FurnitureData data = getData(state, level, pos);
         if (data != null) {
@@ -292,7 +295,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             Common.clientHandler.stopFurnitureSounds(pos);
         } else {
             // Remove all proxy blocks when the base block is destroyed
@@ -321,7 +324,7 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
             if (!player.isCreative()) {
                 // Drop the furniture item with data
-                ItemStack itemStack = getCloneItemStack(level, pos, state);
+                ItemStack itemStack = getCloneItemStack(level, pos, state, true);
                 Block.popResource(level, pos, itemStack);
             }
         }
@@ -332,16 +335,19 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
     // Redstone behavior section
 
-    public boolean hasAnalogOutputSignal(BlockState state) {
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
-    public int getAnalogOutputSignal(BlockState blockState, Level level, BlockPos pos) {
+    @Override
+    protected int getAnalogOutputSignal(BlockState blockState, Level level, BlockPos pos, Direction direction) {
         return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
     }
 
-    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
-        if (!level.isClientSide) {
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean isMoving) {
+        if (!level.isClientSide()) {
             boolean powered = level.hasNeighborSignal(pos);
             if (powered != state.getValue(POWERED)) {
                 FurnitureData data = getData(state, level, pos);

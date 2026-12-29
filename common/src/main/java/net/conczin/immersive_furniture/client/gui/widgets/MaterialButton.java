@@ -1,16 +1,18 @@
 package net.conczin.immersive_furniture.client.gui.widgets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import net.conczin.immersive_furniture.client.gui.GuiQuadRenderState;
 import net.conczin.immersive_furniture.client.model.MaterialSource;
 import net.conczin.immersive_furniture.utils.Utils;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
 
 import static net.conczin.immersive_furniture.client.gui.ArtisansWorkstationScreen.TEXTURE;
 import static net.conczin.immersive_furniture.client.gui.ArtisansWorkstationScreen.TEXTURE_SIZE;
@@ -41,26 +43,20 @@ public class MaterialButton extends StateImageButton {
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (material == null) {
             return;
         }
 
-        super.renderWidget(graphics, mouseX, mouseY, partialTick);
+        super.extractContents(graphics, mouseX, mouseY, partialTick);
 
         TextureAtlasSprite up = material.up().sprite();
         TextureAtlasSprite north = material.north().sprite();
         TextureAtlasSprite east = material.east().sprite();
 
-        // Cube vertices in isometric perspective
         float size = width * 0.4f * (mouseX > getX() && mouseX < getX() + width && mouseY > getY() && mouseY < getY() + height ? 1.1f : 1.0f);
         float x = getX() + width / 2.0f;
         float y = getY() + height / 2.0f - size / 4 * 2.5f;
-
-        RenderSystem.setShaderTexture(0, up.atlasLocation());
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        Matrix4f matrix4f = graphics.pose().last().pose();
-        BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
 
         float lx = x - size;
         float rx = x + size;
@@ -69,26 +65,30 @@ public class MaterialButton extends StateImageButton {
         float by = y + size / 4 * 5;
         float ry = y + size / 4 * 7;
 
-        // Up
-        bufferBuilder.addVertex(matrix4f, x, py, 0).setUv(up.getU0(), up.getV1()).setColor(1.0f, 1.0f, 1.0f, 1.0f);
-        bufferBuilder.addVertex(matrix4f, lx, y, 0).setUv(up.getU1(), up.getV1()).setColor(1.0f, 1.0f, 1.0f, 1.0f);
-        bufferBuilder.addVertex(matrix4f, x, cy, 0).setUv(up.getU1(), up.getV0()).setColor(1.0f, 1.0f, 1.0f, 1.0f);
-        bufferBuilder.addVertex(matrix4f, rx, y, 0).setUv(up.getU0(), up.getV0()).setColor(1.0f, 1.0f, 1.0f, 1.0f);
+        AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(up.atlasLocation());
+        TextureSetup setup = TextureSetup.singleTexture(tex.getTextureView(), tex.getSampler());
+        Matrix3x2f pose = new Matrix3x2f(graphics.pose());
 
-        // North
-        float ng = 0.8f;
-        bufferBuilder.addVertex(matrix4f, rx, y, 0).setUv(north.getU1(), north.getV0()).setColor(ng, ng, ng, 1.0f);
-        bufferBuilder.addVertex(matrix4f, x, cy, 0).setUv(north.getU0(), north.getV0()).setColor(ng, ng, ng, 1.0f);
-        bufferBuilder.addVertex(matrix4f, x, ry, 0).setUv(north.getU0(), north.getV1()).setColor(ng, ng, ng, 1.0f);
-        bufferBuilder.addVertex(matrix4f, rx, by, 0).setUv(north.getU1(), north.getV1()).setColor(ng, ng, ng, 1.0f);
+        GuiQuadRenderState.submit(graphics, RenderPipelines.GUI_TEXTURED, setup, lx, py, rx, ry, builder -> {
+            // Up
+            builder.addVertexWith2DPose(pose, x, py).setUv(up.getU0(), up.getV1()).setColor(0xFFFFFFFF);
+            builder.addVertexWith2DPose(pose, lx, y).setUv(up.getU1(), up.getV1()).setColor(0xFFFFFFFF);
+            builder.addVertexWith2DPose(pose, x, cy).setUv(up.getU1(), up.getV0()).setColor(0xFFFFFFFF);
+            builder.addVertexWith2DPose(pose, rx, y).setUv(up.getU0(), up.getV0()).setColor(0xFFFFFFFF);
 
-        // East
-        float eg = 0.6f;
-        bufferBuilder.addVertex(matrix4f, x, cy, 0).setUv(east.getU1(), east.getV0()).setColor(eg, eg, eg, 1.0f);
-        bufferBuilder.addVertex(matrix4f, lx, y, 0).setUv(east.getU0(), east.getV0()).setColor(eg, eg, eg, 1.0f);
-        bufferBuilder.addVertex(matrix4f, lx, by, 0).setUv(east.getU0(), east.getV1()).setColor(eg, eg, eg, 1.0f);
-        bufferBuilder.addVertex(matrix4f, x, ry, 0).setUv(east.getU1(), east.getV1()).setColor(eg, eg, eg, 1.0f);
+            // North
+            int nc = 0xFFCCCCCC;
+            builder.addVertexWith2DPose(pose, rx, y).setUv(north.getU1(), north.getV0()).setColor(nc);
+            builder.addVertexWith2DPose(pose, x, cy).setUv(north.getU0(), north.getV0()).setColor(nc);
+            builder.addVertexWith2DPose(pose, x, ry).setUv(north.getU0(), north.getV1()).setColor(nc);
+            builder.addVertexWith2DPose(pose, rx, by).setUv(north.getU1(), north.getV1()).setColor(nc);
 
-        BufferUploader.drawWithShader(bufferBuilder.buildOrThrow());
+            // East
+            int ec = 0xFF999999;
+            builder.addVertexWith2DPose(pose, x, cy).setUv(east.getU1(), east.getV0()).setColor(ec);
+            builder.addVertexWith2DPose(pose, lx, y).setUv(east.getU0(), east.getV0()).setColor(ec);
+            builder.addVertexWith2DPose(pose, lx, by).setUv(east.getU0(), east.getV1()).setColor(ec);
+            builder.addVertexWith2DPose(pose, x, ry).setUv(east.getU1(), east.getV1()).setColor(ec);
+        });
     }
 }

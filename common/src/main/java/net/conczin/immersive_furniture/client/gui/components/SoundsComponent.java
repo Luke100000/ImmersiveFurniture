@@ -11,7 +11,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
 import java.util.LinkedList;
@@ -26,8 +26,8 @@ public class SoundsComponent extends ListComponent {
     private static final int SOUND_START_Y = 23;
     private static final int SOUND_BOTTOM_MARGIN = 25;
 
-    List<ResourceLocation> allLocations = new LinkedList<>();
-    List<ResourceLocation> locations = new LinkedList<>();
+    List<Identifier> allLocations = new LinkedList<>();
+    List<Identifier> locations = new LinkedList<>();
     List<Button> buttons = new LinkedList<>();
     SoundInstance previewSound;
 
@@ -61,7 +61,7 @@ public class SoundsComponent extends ListComponent {
                     leftPos + width - 23, y, 18, 18, 238, 0, 18, TEXTURE, TEXTURE_SIZE, TEXTURE_SIZE,
                     b -> {
                         if (finalI >= locations.size()) return;
-                        SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.get(locations.get(finalI));
+                        SoundEvent soundEvent = BuiltInRegistries.SOUND_EVENT.getValue(locations.get(finalI));
                         if (soundEvent == null) return;
                         if (previewSound != null) {
                             minecraft.getSoundManager().stop(previewSound);
@@ -91,7 +91,7 @@ public class SoundsComponent extends ListComponent {
     void updateSearch() {
         allLocations = BuiltInRegistries.SOUND_EVENT.keySet().stream()
                 .filter(p -> Utils.search(searchBox.getValue(), p.toString()))
-                .sorted(ResourceLocation::compareTo)
+                .sorted(Identifier::compareTo)
                 .toList();
 
         page = Math.min(page, getPages() - 1);
@@ -102,7 +102,7 @@ public class SoundsComponent extends ListComponent {
 
         for (int i = 0; i < buttons.size(); i++) {
             if (i < locations.size()) {
-                ResourceLocation location = locations.get(i);
+                Identifier location = locations.get(i);
                 Component message = Component.translatableWithFallback(
                         "subtitles." + location.getPath(),
                         Utils.capitalize(location)

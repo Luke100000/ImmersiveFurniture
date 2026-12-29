@@ -1,87 +1,85 @@
 package net.conczin.immersive_furniture.neoforge.client;
 
+import net.conczin.immersive_furniture.block.BaseFurnitureBlock;
 import net.conczin.immersive_furniture.block.entity.FurnitureOffsetHolder;
+import net.conczin.immersive_furniture.client.DelayedFurnitureRenderer;
 import net.conczin.immersive_furniture.client.model.CompositeBakedModel;
 import net.conczin.immersive_furniture.client.model.FurnitureBakedModelWrapper;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.ChunkRenderTypeSet;
-import net.neoforged.neoforge.client.extensions.IBakedModelExtension;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.model.data.ModelProperty;
+import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 
-public class NeoForgeFurnitureBakedModelWrapper extends FurnitureBakedModelWrapper implements IBakedModelExtension {
-    public static final ModelProperty<CompositeBakedModel> PROPERTY = new ModelProperty<>();
-    public static final ModelProperty<Vec3> OFFSET_PROPERTY = new ModelProperty<>();
+public class NeoForgeFurnitureBakedModelWrapper extends FurnitureBakedModelWrapper implements DynamicBlockStateModel {
+    private record GeometryKey(String hash, int yRot, boolean active, int ox, int oy, int oz) {
+    }
 
     @Override
-    public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
-        CompositeBakedModel model = getBakedModel(pos, state);
-        ModelData.Builder builder = modelData.derive();
-        if (model != null) {
-            builder.with(PROPERTY, model);
-        }
+    public @Nullable Object createGeometryKey(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random) {
+        DelayedFurnitureRenderer.Status status = DelayedFurnitureRenderer.INSTANCE.getLoadedStatus(pos);
+        if (status.data() == null) return null;
+        int ox = 8, oy = 8, oz = 8;
         if (level != null) {
             BlockEntity blockEntity = level.getBlockEntity(pos);
             if (blockEntity instanceof FurnitureOffsetHolder holder) {
-                float dx = holder.getSubOffsetX() / 16.0f - 0.5f;
-                float dy = holder.getSubOffsetY() / 16.0f - 0.5f;
-                float dz = holder.getSubOffsetZ() / 16.0f - 0.5f;
-                builder.with(OFFSET_PROPERTY, new Vec3(dx, dy, dz));
+                ox = holder.getSubOffsetX();
+                oy = holder.getSubOffsetY();
+                oz = holder.getSubOffsetZ();
             }
         }
-        return builder.build();
+        int yRot = (int) state.getValue(BaseFurnitureBlock.FACING).getOpposite().toYRot();
+        boolean active = state.getValue(BaseFurnitureBlock.ACTIVE);
+        return new GeometryKey(status.data().getHash(), yRot, active, ox, oy, oz);
     }
 
     @Override
-    public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource rand, ModelData data, RenderType renderType) {
-        CompositeBakedModel model = data.get(PROPERTY);
-        if (model == null) return List.of();
-        Map<RenderType, BakedModel> models = model.getModels();
-        if (!models.containsKey(renderType)) return List.of();
-        List<BakedQuad> quads = models.get(renderType).getQuads(state, side, rand, data, renderType);
-        Vec3 offset = data.get(OFFSET_PROPERTY);
-        if (offset != null) {
-            double dx = offset.x;
-            double dy = offset.y;
-            double dz = offset.z;
-            if (dx != 0.0D || dy != 0.0D || dz != 0.0D) {
-                return quads.stream().map(q -> translateQuad(q, (float) dx, (float) dy, (float) dz)).toList();
+    public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
+        CompositeBakedModel model = getBakedModel(pos, state);
+        if (model == null) return;
+
+        float dx = 0.0f;
+        float dy = 0.0f;
+        float dz = 0.0f;
+        if (level != null) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (blockEntity instanceof FurnitureOffsetHolder holder) {
+                dx = holder.getSubOffsetX() / 16.0f - 0.5f;
+                dy = holder.getSubOffsetY() / 16.0f - 0.5f;
+                dz = holder.getSubOffsetZ() / 16.0f - 0.5f;
             }
         }
-        return quads;
+
+        if (dx == 0.0f && dy == 0.0f && dz == 0.0f) {
+            parts.add(model);
+        } else {
+            float fdx = dx, fdy = dy, fdz = dz;
+            List<BakedQuad> translated = model.getModels().values().stream()
+                    .flatMap(q -> q.getAll().stream())
+                    .map(q -> translateQuad(q, fdx, fdy, fdz))
+                    .toList();
+            parts.add(new OffsetModelPart(translated, model.particleMaterial(), model.materialFlags()));
+        }
     }
 
-    private static BakedQuad translateQuad(BakedQuad quad, float dx, float dy, float dz) {
-        int[] v = quad.getVertices().clone();
-        for (int i = 0; i < v.length; i += 8) {
-            float x = Float.intBitsToFloat(v[i]);
-            float y = Float.intBitsToFloat(v[i + 1]);
-            float z = Float.intBitsToFloat(v[i + 2]);
-            v[i] = Float.floatToIntBits(x + dx);
-            v[i + 1] = Float.floatToIntBits(y + dy);
-            v[i + 2] = Float.floatToIntBits(z + dz);
+    private record OffsetModelPart(List<BakedQuad> quads, Material.Baked particleMaterial, int materialFlags) implements BlockStateModelPart {
+        @Override
+        public List<BakedQuad> getQuads(@Nullable Direction direction) {
+            return direction == null ? quads : List.of();
         }
-        return new BakedQuad(v, quad.getTintIndex(), quad.getDirection(), quad.getSprite(), quad.isShade());
-    }
 
-    @Override
-    public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource rand, ModelData data) {
-        CompositeBakedModel model = data.get(PROPERTY);
-        if (model == null) {
-            return ChunkRenderTypeSet.of(RenderType.solid());
+        @Override
+        public boolean useAmbientOcclusion() {
+            return false;
         }
-        return ChunkRenderTypeSet.of(model.getModels().keySet());
     }
 }

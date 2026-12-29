@@ -20,17 +20,19 @@ public final class CachedShapeRenderer {
 
     public static void renderShape(PoseStack poseStack, VertexConsumer consumer, VoxelShape shape,
                                    double x, double y, double z,
-                                   float red, float green, float blue, float alpha) {
+                                   float red, float green, float blue, float alpha, float lineWidth) {
         PoseStack.Pose pose = poseStack.last();
         Matrix4f poseMatrix = pose.pose();
 
         for (Edge edge : getEdges(shape)) {
             consumer.addVertex(poseMatrix, (float) (edge.startX + x), (float) (edge.startY + y), (float) (edge.startZ + z))
                     .setColor(red, green, blue, alpha)
-                    .setNormal(pose, edge.normalX, edge.normalY, edge.normalZ);
+                    .setNormal(pose, edge.normalX, edge.normalY, edge.normalZ)
+                    .setLineWidth(lineWidth);
             consumer.addVertex(poseMatrix, (float) (edge.endX + x), (float) (edge.endY + y), (float) (edge.endZ + z))
                     .setColor(red, green, blue, alpha)
-                    .setNormal(pose, edge.normalX, edge.normalY, edge.normalZ);
+                    .setNormal(pose, edge.normalX, edge.normalY, edge.normalZ)
+                    .setLineWidth(lineWidth);
         }
     }
 

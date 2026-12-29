@@ -8,7 +8,7 @@ import net.conczin.immersive_furniture.client.model.MaterialSource;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.utils.Utils;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.*;
 
@@ -18,7 +18,7 @@ public class MaterialsComponent extends ListComponent {
     private static final int MATERIAL_START_Y = 44;
     private static final int MATERIAL_BOTTOM_MARGIN = 25;
 
-    private final List<Map.Entry<ResourceLocation, MaterialSource>> filteredMaterials = new LinkedList<>();
+    private final List<Map.Entry<Identifier, MaterialSource>> filteredMaterials = new LinkedList<>();
 
     final List<MaterialButton> materialButtons = new ArrayList<>();
 

@@ -7,6 +7,7 @@ import net.conczin.immersive_furniture.block.FurnitureProxyBlock;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.item.FurnitureItem;
 import net.conczin.immersive_furniture.utils.SubBlockGrid;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,7 +26,7 @@ import org.joml.Matrix4f;
 
 public final class FurnitureOutlineRenderer {
     public static boolean renderPlacementPreview(PoseStack poseStack, VertexConsumer consumer, Entity entity, BlockHitResult blockHitResult,
-                                                 double camX, double camY, double camZ) {
+                                                 double camX, double camY, double camZ, float lineWidth) {
         if (!(entity instanceof Player player)) {
             return false;
         }
@@ -53,7 +54,7 @@ public final class FurnitureOutlineRenderer {
         double renderY = (double) clickedPos.getY() - camY;
         double renderZ = (double) clickedPos.getZ() - camZ;
 
-        if (player.isShiftKeyDown()) {
+        if (Minecraft.getInstance().hasShiftDown()) {
             Vec3 hitLocation = blockHitResult.getLocation();
             Direction.Axis fixedAxis = blockHitResult.getDirection().getAxis();
             double offsetX = fixedAxis == Direction.Axis.X ? 0.0D : getRenderOffset(hitLocation.x - clickedPos.getX());
@@ -64,10 +65,10 @@ public final class FurnitureOutlineRenderer {
             renderY = clickedPos.getY() + offsetY - camY;
             renderZ = clickedPos.getZ() + offsetZ - camZ;
 
-            CachedShapeRenderer.renderShape(poseStack, consumer, shape, renderX, renderY, renderZ, 0.0F, 1.0F, 0.0F, 0.4F);
-            renderSubBlockGrid(poseStack, consumer, clickedPos, blockHitResult.getDirection().getOpposite(), camX, camY, camZ);
+            CachedShapeRenderer.renderShape(poseStack, consumer, shape, renderX, renderY, renderZ, 0.0F, 1.0F, 0.0F, 0.4F, lineWidth);
+            renderSubBlockGrid(poseStack, consumer, clickedPos, blockHitResult.getDirection().getOpposite(), camX, camY, camZ, lineWidth);
         } else {
-            CachedShapeRenderer.renderShape(poseStack, consumer, shape, renderX, renderY, renderZ, 0.0F, 0.0F, 0.0F, 0.4F);
+            CachedShapeRenderer.renderShape(poseStack, consumer, shape, renderX, renderY, renderZ, 0.0F, 0.0F, 0.0F, 0.4F, lineWidth);
         }
 
         return true;
@@ -79,7 +80,7 @@ public final class FurnitureOutlineRenderer {
 
     public static boolean renderPlacedOutline(PoseStack poseStack, VertexConsumer consumer, ClientLevel level,
                                               Entity entity, BlockPos pos, BlockState state,
-                                              double camX, double camY, double camZ) {
+                                              double camX, double camY, double camZ, float lineWidth) {
         // In theory, it works on all blocks, but let's not touch other blocks
         if (!(state.getBlock() instanceof BaseFurnitureBlock) && !(state.getBlock() instanceof FurnitureProxyBlock)) {
             return false;
@@ -96,14 +97,15 @@ public final class FurnitureOutlineRenderer {
                 0.0F,
                 0.0F,
                 0.0F,
-                0.4F
+                0.4F,
+                lineWidth
         );
         return true;
     }
 
     private static void renderSubBlockGrid(PoseStack poseStack, VertexConsumer consumer,
                                            BlockPos blockPos, Direction face,
-                                           double camX, double camY, double camZ) {
+                                           double camX, double camY, double camZ, float lineWidth) {
         PoseStack.Pose pose = poseStack.last();
         Matrix4f poseMatrix = pose.pose();
 
@@ -121,12 +123,12 @@ public final class FurnitureOutlineRenderer {
             double[] lineA = plane.lineAlongFirstAxis(offset);
             emitGridLine(consumer, pose, poseMatrix, camX, camY, camZ,
                     lineA[0], lineA[1], lineA[2], lineA[3], lineA[4], lineA[5],
-                    red, green, blue, alpha, normalX, normalY, normalZ);
+                    red, green, blue, alpha, normalX, normalY, normalZ, lineWidth);
 
             double[] lineB = plane.lineAlongSecondAxis(offset);
             emitGridLine(consumer, pose, poseMatrix, camX, camY, camZ,
                     lineB[0], lineB[1], lineB[2], lineB[3], lineB[4], lineB[5],
-                    red, green, blue, alpha, normalX, normalY, normalZ);
+                    red, green, blue, alpha, normalX, normalY, normalZ, lineWidth);
         }
     }
 
@@ -135,13 +137,15 @@ public final class FurnitureOutlineRenderer {
                                      double startX, double startY, double startZ,
                                      double endX, double endY, double endZ,
                                      float red, float green, float blue, float alpha,
-                                     float normalX, float normalY, float normalZ) {
+                                     float normalX, float normalY, float normalZ, float lineWidth) {
         consumer.addVertex(poseMatrix, (float) (startX - camX), (float) (startY - camY), (float) (startZ - camZ))
                 .setColor(red, green, blue, alpha)
-                .setNormal(pose, normalX, normalY, normalZ);
+                .setNormal(pose, normalX, normalY, normalZ)
+                .setLineWidth(lineWidth);
         consumer.addVertex(poseMatrix, (float) (endX - camX), (float) (endY - camY), (float) (endZ - camZ))
                 .setColor(red, green, blue, alpha)
-                .setNormal(pose, normalX, normalY, normalZ);
+                .setNormal(pose, normalX, normalY, normalZ)
+                .setLineWidth(lineWidth);
     }
 
     private record GridPlane(

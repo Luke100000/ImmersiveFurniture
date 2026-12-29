@@ -13,8 +13,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -28,7 +28,7 @@ public class SpritesComponent extends ListComponent {
     private static final int SPRITE_BOTTOM_MARGIN = 25;
 
     private final List<SpriteContents> allSprites;
-    private List<ResourceLocation> filteredSprites = new LinkedList<>();
+    private List<Identifier> filteredSprites = new LinkedList<>();
 
     final List<SpriteButton> spriteButtons = new ArrayList<>();
 
@@ -46,9 +46,10 @@ public class SpritesComponent extends ListComponent {
     public SpritesComponent(ArtisansWorkstationEditorScreen screen) {
         super(screen);
 
-        TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
-        List<SpriteContents> sprites = ((TextureAtlasAccessor) atlas).getSprites();
+        TextureAtlas atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+        List<TextureAtlasSprite> sprites = ((TextureAtlasAccessor) atlas).getSprites();
         allSprites = sprites.stream()
+                .map(TextureAtlasSprite::contents)
                 .filter(SpritesComponent::sanityFilter)
                 .filter(SpritesComponent::isSquare)
                 .toList();
@@ -98,7 +99,7 @@ public class SpritesComponent extends ListComponent {
                         leftPos + 6 + x * SPRITE_BUTTON_SIZE, topPos + SPRITE_START_Y + y * SPRITE_BUTTON_SIZE,
                         SPRITE_BUTTON_SIZE, SPRITE_BUTTON_SIZE, 146, 0,
                         b -> {
-                            ResourceLocation spriteLocation = ((SpriteButton) b).getSpriteLocation();
+                            Identifier spriteLocation = ((SpriteButton) b).getSpriteLocation();
                             if (spriteLocation != null) {
                                 screen.selectedElements.forEach(e -> e.sprite.sprite = spriteLocation);
                                 screen.init();
@@ -149,12 +150,12 @@ public class SpritesComponent extends ListComponent {
         page = Math.max(0, Math.min(page, getPages() - 1));
 
         // Get the texture atlas
-        TextureAtlas blockAtlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
+        TextureAtlas blockAtlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
 
         for (int i = 0; i < spriteButtons.size(); i++) {
             int li = i + page * spriteButtons.size();
             if (li < filteredSprites.size()) {
-                ResourceLocation location = filteredSprites.get(li);
+                Identifier location = filteredSprites.get(li);
                 TextureAtlasSprite sprite = blockAtlas.getSprite(location);
 
                 spriteButtons.get(i).setSpriteLocation(location);

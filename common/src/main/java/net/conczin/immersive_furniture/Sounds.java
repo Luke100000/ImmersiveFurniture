@@ -6,6 +6,6 @@ public interface Sounds {
     SoundEvent ASSEMBLE = SoundEvent.createVariableRangeEvent(Common.locate("assemble"));
 
     static void registerSounds(Common.RegisterHelper<SoundEvent> helper) {
-        helper.register(ASSEMBLE.getLocation(), ASSEMBLE);
+        helper.register(ASSEMBLE.location(), ASSEMBLE);
     }
 }

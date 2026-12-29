@@ -14,11 +14,12 @@ import net.conczin.immersive_furniture.network.Network;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,7 +27,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.function.Consumer;
@@ -40,10 +40,10 @@ public final class CommonFabric implements ModInitializer {
         @Override
         public <T extends ImmersivePayload> void register(CustomPacketPayload.Type<T> type, StreamCodec<FriendlyByteBuf, T> codec, boolean isServer) {
             if (isServer) {
-                PayloadTypeRegistry.playC2S().register(type, codec);
+                PayloadTypeRegistry.serverboundPlay().register(type, codec);
                 ServerPlayNetworking.registerGlobalReceiver(type, (payload, ctx) -> ctx.server().execute(() -> payload.handle(ctx.player())));
             } else {
-                PayloadTypeRegistry.playS2C().register(type, codec);
+                PayloadTypeRegistry.clientboundPlay().register(type, codec);
                 if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
                     ClientProxy.register(type);
                 }
@@ -59,8 +59,8 @@ public final class CommonFabric implements ModInitializer {
         registerHelper(BuiltInRegistries.ENTITY_TYPE, Entities::registerEntities);
         registerHelper(BuiltInRegistries.RECIPE_SERIALIZER, Recipes::registerRecipes);
 
-        BlockEntityTypes.register((name, factory, block) ->
-                Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, name, BlockEntityType.Builder.of(factory::create, block).build(null)));
+        BlockEntityTypes.register((name, factory, blocks) ->
+                Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, name, FabricBlockEntityTypeBuilder.create(factory::create, blocks).build()));
 
         Network.register(fabricRegistrar);
         Network.registerSender(ServerPlayNetworking::send);
@@ -70,12 +70,12 @@ public final class CommonFabric implements ModInitializer {
 
         ServerLifecycleEvents.SERVER_STARTING.register((server) -> FurnitureDataManager.setWorldRoot(server.getWorldPath(LevelResource.ROOT)));
 
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
-                .register((itemGroup) -> itemGroup.accept(Items.ARTISANS_WORKSTATION));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register((itemGroup) -> itemGroup.accept(Items.MALLET));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS)
-                .register((itemGroup) -> itemGroup.accept(Items.CRAFTING_MATERIAL));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
+                .register((output) -> output.accept(Items.ARTISANS_WORKSTATION));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register((output) -> output.accept(Items.MALLET));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS)
+                .register((output) -> output.accept(Items.CRAFTING_MATERIAL));
     }
 
     private static final class ClientProxy {

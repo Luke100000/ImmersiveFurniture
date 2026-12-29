@@ -18,9 +18,11 @@ import net.conczin.immersive_furniture.network.Network;
 import net.conczin.immersive_furniture.network.c2s.CraftRequest;
 import net.conczin.immersive_furniture.utils.Utils;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ImageButton;
@@ -30,7 +32,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -114,12 +116,12 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     Tab tab = Tab.GLOBAL;
     int page = 0;
 
-    List<ResourceLocation> furniture = new LinkedList<>();
-    List<ResourceLocation> localFiles;
+    List<Identifier> furniture = new LinkedList<>();
+    List<Identifier> localFiles;
 
-    Map<ResourceLocation, LiteContent> libraryContents = new HashMap<>();
+    Map<Identifier, LiteContent> libraryContents = new HashMap<>();
 
-    ResourceLocation selected = null;
+    Identifier selected = null;
 
     int lastMouseX;
     int lastMouseY;
@@ -477,8 +479,8 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     }
 
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        super.renderBackground(graphics, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractBackground(graphics, mouseX, mouseY, delta);
 
         if (selected == null) {
             drawRectangle(graphics, leftPos, topPos, windowWidth, 38);
@@ -491,11 +493,11 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
 
-        super.render(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         List<Component> tooltip = null;
 
@@ -521,13 +523,14 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
                             renderModel(graphics, data, tileLeft + tileWidth / 2.0, tileTop + tileHeight / 2.0, tileWidth - 12, tileHeight - 12, rot, (float) (-Math.PI / 4), false);
 
                             if (hovered) {
-                                tooltip = data.getTooltip(Screen.hasShiftDown());
+                                boolean shift = Minecraft.getInstance().hasShiftDown();
+                                tooltip = data.getTooltip(shift);
                                 tooltip.add(0, Component.literal(data.name).withStyle(ChatFormatting.BOLD));
 
                                 LiteContent content = libraryContents.get(furniture.get(i));
                                 if (content != null) {
                                     tooltip.add(2, getLikes(content));
-                                    if (Screen.hasShiftDown()) {
+                                    if (shift) {
                                         tooltip.add(Component.translatable("gui.immersive_furniture.published", formatDate(content.created_at())).withStyle(ChatFormatting.DARK_GRAY));
                                     }
                                 }
@@ -537,16 +540,16 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
                 }
             }
 
-            graphics.drawCenteredString(font, String.valueOf(page + 1), leftPos + windowWidth / 2, topPos + windowHeight - 17, 0xFFFFFF);
+            graphics.centeredText(font, String.valueOf(page + 1), leftPos + windowWidth / 2, topPos + windowHeight - 17, 0xFFFFFFFF);
 
             // Not every furniture has enough likes or a preview to find neighbours
             if (similarTo != -1 && furniture.isEmpty() && !shouldSearch && !awaitingSearch) {
-                graphics.drawCenteredString(font, Component.translatable("gui.immersive_furniture.similar.empty"), leftPos + windowWidth / 2, topPos + windowHeight / 2, 0xAAAAAA);
+                graphics.centeredText(font, Component.translatable("gui.immersive_furniture.similar.empty"), leftPos + windowWidth / 2, topPos + windowHeight / 2, 0xFFAAAAAA);
             }
 
             // The edit box hides its hint while focused, but it's focused by default
             if (searchBox.isFocused() && searchBox.getValue().isEmpty()) {
-                graphics.drawString(font, getSearchHint(), searchBox.getX() + 4, searchBox.getY() + (searchBox.getHeight() - 8) / 2, 0xFFFFFF);
+                graphics.text(font, getSearchHint(), searchBox.getX() + 4, searchBox.getY() + (searchBox.getHeight() - 8) / 2, 0xFFFFFFFF);
             }
 
             // Search syntax cheat sheet, local files are only filtered by name
@@ -559,40 +562,35 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             FurnitureData data = FurnitureDataManager.getData(selected);
 
             if (data != null) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(0, 0, 1024);
                 graphics.enableScissor(leftPos + 6, topPos + 6, leftPos + windowWidth - 6, topPos + windowHeight - 28 - 6);
                 renderModel(graphics, data, leftPos + windowWidth / 2.0, topPos + (windowHeight - 28) / 2.0, windowWidth - 12, windowHeight - 28 - 12, previewYaw, previewPitch, true);
-                graphics.flush();
                 graphics.disableScissor();
 
                 // Title and author
-                graphics.drawString(font, data.name, leftPos + 8, topPos + 8, 0xFFFFFF);
-                graphics.drawString(font, Component.translatable("gui.immersive_furniture.author", data.author).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY), leftPos + 8, topPos + 18, 0xFFFFFF);
+                graphics.text(font, data.name, leftPos + 8, topPos + 8, 0xFFFFFFFF);
+                graphics.text(font, Component.translatable("gui.immersive_furniture.author", data.author).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.GRAY), leftPos + 8, topPos + 18, 0xFFFFFFFF);
 
                 // Likes
                 LiteContent content = libraryContents.get(selected);
                 if (content != null) {
-                    graphics.drawString(font, getLikes(content), leftPos + 8, topPos + 28, 0xFFFFFF);
+                    graphics.text(font, getLikes(content), leftPos + 8, topPos + 28, 0xFFFFFFFF);
                 }
 
                 // Icon and cost
-                graphics.pose().translate(leftPos + windowWidth, topPos + windowHeight - 28, 0);
-                graphics.pose().scale(1.5f, 1.5f, 1.5f);
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(leftPos + windowWidth, topPos + windowHeight - 28);
+                graphics.pose().scale(1.5f, 1.5f);
                 MutableComponent cost = Component.literal(String.valueOf(data.getCost()));
-                graphics.drawString(font, cost, -font.width(cost) - 26, -17, 0xFFFFFF);
-                graphics.renderFakeItem(Items.CRAFTING_MATERIAL.getDefaultInstance(), -22, -22);
-                graphics.pose().popPose();
+                graphics.text(font, cost, -font.width(cost) - 26, -17, 0xFFFFFFFF);
+                graphics.fakeItem(Items.CRAFTING_MATERIAL.getDefaultInstance(), -22, -22);
+                graphics.pose().popMatrix();
 
                 // Material tooltip
                 if (lastMouseX >= leftPos + windowWidth - 32 - 6 && lastMouseX < leftPos + windowWidth - 6 && lastMouseY >= topPos + windowHeight - 32 - 32 && lastMouseY < topPos + windowHeight - 32 && data.getCost() > 0) {
-                    tooltip = Items.CRAFTING_MATERIAL.getDefaultInstance().getTooltipLines(Item.TooltipContext.of((Level) null), null, TooltipFlag.Default.NORMAL);
+                    tooltip = Screen.getTooltipFromItem(Minecraft.getInstance(), Items.CRAFTING_MATERIAL.getDefaultInstance());
                 }
             }
         }
-
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 1024);
 
         if (authenticating) {
             tickAuthentication();
@@ -606,14 +604,10 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
         }
 
         if (tooltip != null) {
-            graphics.renderTooltip(font, tooltip, Optional.empty(), lastMouseX, lastMouseY);
+            graphics.setTooltipForNextFrame(font, tooltip, Optional.empty(), lastMouseX, lastMouseY);
         }
 
-        graphics.pose().popPose();
-
         renderError(graphics, selected == null ? height / 2 : topPos + 9);
-
-        graphics.pose().translate(0, 0, 1024);
     }
 
     private boolean isTileHovered(int x, int y) {
@@ -642,13 +636,11 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     }
 
     private boolean holdingShift() {
-        long window = Minecraft.getInstance().getWindow().getWindow();
-        return InputConstants.isKeyDown(window, 340) || InputConstants.isKeyDown(window, 344);
+        return Minecraft.getInstance().hasShiftDown();
     }
 
     private boolean holdingCtrl() {
-        long window = Minecraft.getInstance().getWindow().getWindow();
-        return InputConstants.isKeyDown(window, 341) || InputConstants.isKeyDown(window, 345);
+        return Minecraft.getInstance().hasControlDown();
     }
 
     protected ImageButton addButton(int x, int y, int size, int u, int v, String tooltip, Runnable clicked) {
@@ -740,25 +732,25 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
         }
 
         @Override
-        protected void addButtons(int y) {
-            addRenderableWidget(Button.builder(Component.translatable("chat.link.open"), button -> {
+        protected void addButtons(net.minecraft.client.gui.layouts.LinearLayout buttonLayout) {
+            buttonLayout.addChild(Button.builder(Component.translatable("chat.link.open"), button -> {
                 Util.getPlatform().openUri(authUrl);
                 Minecraft.getInstance().setScreen(ArtisansWorkstationLibraryScreen.this);
-            }).bounds(width / 2 - 50 - 105, y, 100, 20).build());
-            addRenderableWidget(Button.builder(Component.translatable("chat.copy"), button -> {
+            }).width(100).build());
+            buttonLayout.addChild(Button.builder(Component.translatable("chat.copy"), button -> {
                 copyToClipboard();
                 Minecraft.getInstance().setScreen(ArtisansWorkstationLibraryScreen.this);
-            }).bounds(width / 2 - 50, y, 100, 20).build());
-            addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> cancelAuthentication()).bounds(width / 2 - 50 + 105, y, 100, 20).build());
+            }).width(100).build());
+            buttonLayout.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> cancelAuthentication()).width(100).build());
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode == 256) {
+        public boolean keyPressed(KeyEvent event) {
+            if (event.key() == 256) {
                 cancelAuthentication();
                 return true;
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            return super.keyPressed(event);
         }
 
         private void cancelAuthentication() {
@@ -771,22 +763,22 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         // Pasting a furniture link opens it
-        if (Screen.isPaste(keyCode) && minecraft != null && openLink(minecraft.keyboardHandler.getClipboard())) {
+        if (event.isPaste() && minecraft != null && openLink(minecraft.keyboardHandler.getClipboard())) {
             return true;
         }
 
         // Enter searches right away
-        if (selected == null && searchBox.isFocused() && (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER)) {
+        if (selected == null && searchBox.isFocused() && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
             searchDebounceUntil = 0;
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (selected == null) {
             for (int x = 0; x < 4; x++) {
                 for (int y = 0; y < 2; y++) {
@@ -800,7 +792,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             }
         }
 
-        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        boolean handled = super.mouseClicked(event, doubleClick);
 
         // Buttons that rebuild the screen would keep the focus on their removed widget
         if (selected == null && getFocused() != null && !children().contains(getFocused())) {
@@ -811,16 +803,16 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (selected != null) {
-            if (button == 0) {
+            if (event.button() == 0) {
                 previewYaw += (float) (dragX * 0.015f);
                 previewPitch -= (float) (dragY * 0.015f);
             }
             return true;
         }
 
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     private boolean openLink(String text) {
@@ -832,12 +824,12 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
         page = 0;
         similarTo = -1;
         shouldSearch = true;
-        setSelected(ResourceLocation.fromNamespaceAndPath("library", matcher.group(1)));
+        setSelected(Identifier.fromNamespaceAndPath("library", matcher.group(1)));
         init();
         return true;
     }
 
-    public void setSelected(ResourceLocation location) {
+    public void setSelected(Identifier location) {
         this.selected = location;
         previewYaw = (float) (-Math.PI / 4 * 3);
         previewPitch = (float) (-Math.PI / 4);
@@ -858,14 +850,14 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
         init();
     }
 
-    private void drawTextBox(GuiGraphics graphics, Component text) {
+    private void drawTextBox(GuiGraphicsExtractor graphics, Component text) {
         int y = height / 2 - 32;
         graphics.fill(width / 2 - 115, y - 5, width / 2 + 115, y + 12, 0x50000000);
-        graphics.drawCenteredString(font, text, width / 2, y, 0xFFFFFFFF);
+        graphics.centeredText(font, text, width / 2, y, 0xFFFFFFFF);
     }
 
     private String getPlayerName() {
-        return Minecraft.getInstance().player == null ? "Unknown" : Minecraft.getInstance().player.getGameProfile().getName();
+        return Minecraft.getInstance().player == null ? "Unknown" : Minecraft.getInstance().player.getGameProfile().name();
     }
 
     private void search() {
@@ -915,11 +907,11 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
                 Response response = request(API.HttpMethod.GET, ContentListResponse.class, "v3/content/furniture", params);
 
                 if (response instanceof ContentListResponse contentListResponse) {
-                    Map<ResourceLocation, LiteContent> found = new LinkedHashMap<>();
+                    Map<Identifier, LiteContent> found = new LinkedHashMap<>();
                     for (LiteContent c : contentListResponse.contents()) {
-                        found.put(ResourceLocation.fromNamespaceAndPath("library", c.content_id() + "." + c.version()), c);
+                        found.put(Identifier.fromNamespaceAndPath("library", c.content_id() + "." + c.version()), c);
                     }
-                    List<ResourceLocation> foundFurniture = new LinkedList<>(found.keySet());
+                    List<Identifier> foundFurniture = new LinkedList<>(found.keySet());
                     Minecraft.getInstance().execute(() -> {
                         if (tab == requestTab) {
                             libraryContents.putAll(found);

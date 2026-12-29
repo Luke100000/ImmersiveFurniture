@@ -8,7 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 public record FurnitureDataResponse(String hash, FurnitureData data) implements ImmersivePayload {
@@ -21,7 +21,7 @@ public record FurnitureDataResponse(String hash, FurnitureData data) implements 
 
     @Override
     public void handle(Player e) {
-        FurnitureDataManager.save(data, ResourceLocation.fromNamespaceAndPath("cache", hash));
+        FurnitureDataManager.save(data, Identifier.fromNamespaceAndPath("cache", hash));
     }
 
     @Override

@@ -1,30 +1,34 @@
 package net.conczin.immersive_furniture.client.model;
 
 import net.conczin.immersive_furniture.data.FurnitureData;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BlockModel;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.resources.model.cuboid.CuboidModelElement;
+import net.minecraft.client.resources.model.sprite.Material;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class CompositeBlockModel {
     // The tint index stores the mapping to the original element id.
     public final Map<Integer, FurnitureData.Element> indexToElement;
+    public final Map<String, Material> textures;
 
-    // For each state and each render type a separate model
-    public final Map<Integer, Map<RenderType, BlockModel>> models = new LinkedHashMap<>();
+    // For each state and each chunk layer a separate list of cuboid elements
+    public final Map<Integer, Map<ChunkSectionLayer, List<CuboidModelElement>>> models = new LinkedHashMap<>();
 
-    public CompositeBlockModel(Map<Integer, FurnitureData.Element> indexToElement) {
+    public CompositeBlockModel(Map<Integer, FurnitureData.Element> indexToElement, Map<String, Material> textures) {
         this.indexToElement = indexToElement;
+        this.textures = textures;
     }
 
-    public void addModel(RenderType type, Map<Integer, BlockModel> model) {
-        for (Map.Entry<Integer, BlockModel> entry : model.entrySet()) {
-            if (!entry.getValue().getElements().isEmpty()) {
+    public void addModel(ChunkSectionLayer layer, Map<Integer, List<CuboidModelElement>> model) {
+        for (Map.Entry<Integer, List<CuboidModelElement>> entry : model.entrySet()) {
+            if (!entry.getValue().isEmpty()) {
                 models.computeIfAbsent(
                         entry.getKey(),
                         k -> new LinkedHashMap<>()
-                ).put(type, entry.getValue());
+                ).put(layer, entry.getValue());
             }
         }
     }

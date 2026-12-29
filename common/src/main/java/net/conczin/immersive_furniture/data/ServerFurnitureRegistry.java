@@ -1,23 +1,34 @@
 package net.conczin.immersive_furniture.data;
 
+import com.mojang.serialization.Codec;
+import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.network.Network;
 import net.conczin.immersive_furniture.network.s2c.FurnitureRegistryMessage;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class ServerFurnitureRegistry {
+    private static final Codec<FurnitureRegistrySavedData> CODEC = CompoundTag.CODEC.xmap(
+            FurnitureRegistrySavedData::new,
+            FurnitureRegistrySavedData::save
+    );
+
+    private static final SavedDataType<FurnitureRegistrySavedData> TYPE = new SavedDataType<>(
+            Common.locate("immersive_furniture"),
+            FurnitureRegistrySavedData::new,
+            CODEC,
+            null
+    );
+
     public static FurnitureRegistrySavedData getData(ServerLevel level) {
-        //noinspection DataFlowIssue
-        return level.getServer().overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(
-                FurnitureRegistrySavedData::new, FurnitureRegistrySavedData::new, null
-        ), "immersive_furniture");
+        return level.getServer().overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
     public static void increase(ServerLevel level, FurnitureData data) {
@@ -67,7 +78,7 @@ public class ServerFurnitureRegistry {
 
     public static void syncWithPlayer(ServerPlayer player) {
         int chunkSize = 128;
-        FurnitureRegistrySavedData savedData = getData(player.serverLevel());
+        FurnitureRegistrySavedData savedData = getData(player.level());
 
         Map<Integer, String> subMap = new HashMap<>();
         for (String hash : savedData.registry.hashToIdentifier.keySet()) {
@@ -93,23 +104,25 @@ public class ServerFurnitureRegistry {
         final FurnitureRegistry registry = FurnitureRegistry.INSTANCE;
 
         public FurnitureRegistrySavedData() {
-
         }
 
-        public FurnitureRegistrySavedData(CompoundTag nbt, HolderLookup.Provider provider) {
-            CompoundTag usageCountTag = nbt.getCompound("usageCount");
-            usageCountTag.getAllKeys().forEach(key ->
-                    usageCount.put(key, usageCountTag.getInt(key)));
+        public FurnitureRegistrySavedData(CompoundTag nbt) {
+            CompoundTag usageCountTag = nbt.getCompoundOrEmpty("usageCount");
+            usageCountTag.keySet().forEach(key ->
+                    usageCount.put(key, usageCountTag.getIntOr(key, 0)));
 
-            CompoundTag hashToIdentifierTag = nbt.getCompound("hashToIdentifier");
-            hashToIdentifierTag.getAllKeys().forEach(key -> {
-                registry.hashToIdentifier.put(key, hashToIdentifierTag.getInt(key));
-                registry.identifierToHash.put(hashToIdentifierTag.getInt(key), key);
+            CompoundTag hashToIdentifierTag = nbt.getCompoundOrEmpty("hashToIdentifier");
+            hashToIdentifierTag.keySet().forEach(key -> {
+                int id = hashToIdentifierTag.getIntOr(key, -1);
+                if (id >= 0) {
+                    registry.hashToIdentifier.put(key, id);
+                    registry.identifierToHash.put(id, key);
+                }
             });
         }
 
-        @Override
-        public CompoundTag save(CompoundTag nbt, HolderLookup.Provider provider) {
+        public CompoundTag save() {
+            CompoundTag nbt = new CompoundTag();
             CompoundTag usageCountTag = new CompoundTag();
             usageCount.forEach(usageCountTag::putInt);
             nbt.put("usageCount", usageCountTag);

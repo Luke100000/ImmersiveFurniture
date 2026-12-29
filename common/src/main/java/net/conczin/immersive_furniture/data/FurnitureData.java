@@ -17,7 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Pose;
@@ -88,7 +88,7 @@ public class FurnitureData {
     public FurnitureData(CompoundTag tag) {
         this.name = NBTHelper.getString(tag, "Name", name);
         this.tag = NBTHelper.getString(tag, "Tag", this.tag);
-        this.tags = NBTHelper.getStringSet(tag.getList("Tags", 8));
+        this.tags = NBTHelper.getStringSet(tag.getListOrEmpty("Tags"));
         this.lightLevel = NBTHelper.getInt(tag, "LightLevel", lightLevel);
         this.inventorySize = NBTHelper.getInt(tag, "InventorySize", inventorySize);
         this.toggleWithRightClick = NBTHelper.getBoolean(tag, "ToggleWithRightClick", toggleWithRightClick);
@@ -96,8 +96,8 @@ public class FurnitureData {
         this.contentid = NBTHelper.getInt(tag, "ContentID", contentid);
         this.author = NBTHelper.getString(tag, "Author", author);
         this.originalAuthor = NBTHelper.getString(tag, "OriginalAuthor", originalAuthor);
-        this.sources = NBTHelper.getStringSet(tag.getList("Sources", 8));
-        this.dependencies = NBTHelper.getStringSet(tag.getList("Dependencies", 8));
+        this.sources = NBTHelper.getStringSet(tag.getListOrEmpty("Sources"));
+        this.dependencies = NBTHelper.getStringSet(tag.getListOrEmpty("Dependencies"));
 
         this.size = new Vector3i(
                 NBTHelper.getInt(tag, "SizeX", 1),
@@ -105,9 +105,9 @@ public class FurnitureData {
                 NBTHelper.getInt(tag, "SizeZ", 1)
         );
 
-        ListTag elementsTag = tag.getList("Elements", 10);
+        ListTag elementsTag = tag.getListOrEmpty("Elements");
         for (int i = 0; i < elementsTag.size(); i++) {
-            this.elements.add(new Element(elementsTag.getCompound(i)));
+            this.elements.add(new Element(elementsTag.getCompoundOrEmpty(i)));
         }
     }
 
@@ -563,7 +563,7 @@ public class FurnitureData {
         );
         float volume = (0.75f + random.nextFloat()) * element.soundEmitter.volume;
         float pitch = (0.75f + random.nextFloat()) * element.soundEmitter.pitch;
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             Common.clientHandler.playFurnitureSound(pos, soundPos, soundEvent, volume, pitch, random);
         }
     }
@@ -779,29 +779,29 @@ public class FurnitureData {
         }
 
         public Element(CompoundTag tag) {
-            this.from = NBTHelper.getVector3f(tag.getList("From", 5));
-            this.to = NBTHelper.getVector3f(tag.getList("To", 5));
+            this.from = NBTHelper.getVector3f(tag.getListOrEmpty("From"));
+            this.to = NBTHelper.getVector3f(tag.getListOrEmpty("To"));
             this.axis = NBTHelper.getEnum(tag, Direction.Axis.class, "Axis", axis);
             if (tag.contains("EulerXYZ")) {
-                this.rotation = NBTHelper.getVector3f(tag.getList("EulerXYZ", 5));
+                this.rotation = NBTHelper.getVector3f(tag.getListOrEmpty("EulerXYZ"));
             } else {
                 this.rotation.setComponent(axis.ordinal(), NBTHelper.getFloat(tag, "Rotation", 0.0f));
             }
             this.type = NBTHelper.getEnum(tag, ElementType.class, "Type", type);
             this.color = NBTHelper.getInt(tag, "Color", color);
             this.emission = NBTHelper.getInt(tag, "Emission", 0);
-            this.material = new Material(tag.getCompound("Material"));
-            this.particleEmitter = new ParticleEmitter(tag.getCompound("ParticleEmitter"));
-            this.soundEmitter = new SoundEmitter(tag.getCompound("SoundEmitter"));
-            this.playerPose = new PlayerPose(tag.getCompound("PlayerPose"));
-            this.sprite = new Sprite(tag.getCompound("Sprite"));
+            this.material = new Material(tag.getCompoundOrEmpty("Material"));
+            this.particleEmitter = new ParticleEmitter(tag.getCompoundOrEmpty("ParticleEmitter"));
+            this.soundEmitter = new SoundEmitter(tag.getCompoundOrEmpty("SoundEmitter"));
+            this.playerPose = new PlayerPose(tag.getCompoundOrEmpty("PlayerPose"));
+            this.sprite = new Sprite(tag.getCompoundOrEmpty("Sprite"));
             this.mask = NBTHelper.getInt(tag, "Mask", this.mask);
             this.bakedTextures = new ElementBakedTextures(
-                    tag.getCompound("BakedTexture"),
-                    tag.getCompound("BakedTextures"),
+                    tag.getCompoundOrEmpty("BakedTexture"),
+                    tag.getCompoundOrEmpty("BakedTextures"),
                     this.getSize()
             );
-            if (!tag.getCompound("Material").contains("Source") && !this.bakedTextures.isEmpty()) {
+            if (!tag.getCompoundOrEmpty("Material").contains("Source") && !this.bakedTextures.isEmpty()) {
                 this.material.source = null;
             }
         }
@@ -1043,12 +1043,12 @@ public class FurnitureData {
         }
 
         private void loadTextures(CompoundTag secondary) {
-            for (String key : secondary.getAllKeys()) {
+            for (String key : secondary.keySet()) {
                 String[] split = key.split(":");
                 Direction direction = Direction.CODEC.byName(split[0]);
                 if (direction == null) continue;
                 int state = split.length == 1 ? 0 : Integer.parseInt(split[1]);
-                put(direction, state, secondary.getIntArray(key));
+                secondary.getIntArray(key).ifPresent(arr -> put(direction, state, arr));
             }
         }
 
@@ -1130,7 +1130,7 @@ public class FurnitureData {
     }
 
     public static class Material {
-        public ResourceLocation source = ResourceLocation.withDefaultNamespace("oak_log");
+        public Identifier source = Identifier.withDefaultNamespace("oak_log");
         public int margin = 4;
         public WrapMode wrap = WrapMode.EXPAND;
         public MaterialAxis axis = MaterialAxis.X;
@@ -1144,14 +1144,14 @@ public class FurnitureData {
 
         public Material(CompoundTag tag) {
             if (tag.contains("Source")) {
-                String sourceString = tag.getString("Source");
-                source = sourceString.isEmpty() ? null : ResourceLocation.tryParse(sourceString);
+                String sourceString = tag.getStringOr("Source", "");
+                source = sourceString.isEmpty() ? null : Identifier.tryParse(sourceString);
             }
             margin = NBTHelper.getInt(tag, "Margin", margin);
             wrap = NBTHelper.getEnum(tag, WrapMode.class, "Wrap", wrap);
             axis = NBTHelper.getEnum(tag, MaterialAxis.class, "Axis", axis);
             transparency = NBTHelper.getEnum(tag, TransparencyType.class, "Transparency", transparency);
-            lightEffect.load(tag.getCompound("LightEffect"));
+            lightEffect.load(tag.getCompoundOrEmpty("LightEffect"));
         }
 
         public Material(Material material) {
@@ -1176,7 +1176,7 @@ public class FurnitureData {
     }
 
     public static class ParticleEmitter {
-        public ResourceLocation particle = ResourceLocation.withDefaultNamespace("smoke");
+        public Identifier particle = Identifier.withDefaultNamespace("smoke");
         public float velocityDirectional = 0.0f;
         public float velocityRandom = 0.1f;
         public float amount = 0.5f;
@@ -1213,7 +1213,7 @@ public class FurnitureData {
         }
 
         public SimpleParticleType getParticle() {
-            if (BuiltInRegistries.PARTICLE_TYPE.get(particle) instanceof SimpleParticleType simpleParticleType) {
+            if (BuiltInRegistries.PARTICLE_TYPE.getValue(particle) instanceof SimpleParticleType simpleParticleType) {
                 return simpleParticleType;
             }
             return null;
@@ -1221,7 +1221,7 @@ public class FurnitureData {
     }
 
     public static class SoundEmitter {
-        public ResourceLocation sound = ResourceLocation.withDefaultNamespace("entity.item.pickup");
+        public Identifier sound = Identifier.withDefaultNamespace("entity.item.pickup");
         public float volume = 1.0f;
         public float pitch = 1.0f;
         public float frequency = 0.1f;
@@ -1258,7 +1258,7 @@ public class FurnitureData {
         }
 
         public SoundEvent getSoundEvent() {
-            return BuiltInRegistries.SOUND_EVENT.get(sound);
+            return BuiltInRegistries.SOUND_EVENT.getValue(sound);
         }
     }
 
@@ -1284,7 +1284,7 @@ public class FurnitureData {
     }
 
     public static class Sprite {
-        public ResourceLocation sprite = ResourceLocation.withDefaultNamespace("block/soul_fire_1");
+        public Identifier sprite = Identifier.withDefaultNamespace("block/soul_fire_1");
         public int rotation = 0;
         public float size = 1.0f;
         public boolean tiled = false;

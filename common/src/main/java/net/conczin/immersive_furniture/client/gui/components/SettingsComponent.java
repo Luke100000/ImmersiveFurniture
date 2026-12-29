@@ -10,13 +10,13 @@ import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.conczin.immersive_furniture.utils.Utils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -130,7 +130,7 @@ public class SettingsComponent extends ScreenComponent {
             FurnitureDataManager.saveLocalFile(screen.data);
 
             // Delete the autosave file if it exists
-            FurnitureDataManager.deleteLocalFile(ResourceLocation.fromNamespaceAndPath("local", "autosave"));
+            FurnitureDataManager.deleteLocalFile(Identifier.fromNamespaceAndPath("local", "autosave"));
 
             // Switch to the library screen
             ArtisansWorkstationLibraryScreen libraryScreen = new ArtisansWorkstationLibraryScreen();
@@ -160,20 +160,20 @@ public class SettingsComponent extends ScreenComponent {
         saveButton.active = getMissingRequirement() == null;
     }
 
-    public void render(GuiGraphics graphics) {
+    public void render(GuiGraphicsExtractor graphics) {
         if (screen.hasError()) return;
         String missingRequirement = getMissingRequirement();
         if (missingRequirement != null) {
-            graphics.drawCenteredString(
+            graphics.centeredText(
                     minecraft.font,
                     Component.translatable(missingRequirement),
-                    screen.getRightPaneCenterX(), topPos + height - 16, 0xFF5555
+                    screen.getRightPaneCenterX(), topPos + height - 16, 0xFFFF5555
             );
         } else if (localFileExists) {
-            graphics.drawCenteredString(
+            graphics.centeredText(
                     minecraft.font,
                     Component.translatable("gui.immersive_furniture.overwrite_file"),
-                    screen.getRightPaneCenterX(), topPos + height - 16, 0xFFFFFF
+                    screen.getRightPaneCenterX(), topPos + height - 16, 0xFFFFFFFF
             );
         }
     }
@@ -211,11 +211,11 @@ public class SettingsComponent extends ScreenComponent {
             }
 
             for (Direction value : Direction.values()) {
-                ResourceLocation location = source.getMaterial(value).sprite().contents().name();
+                Identifier location = source.getMaterial(value).sprite().contents().name();
                 data.sources.add(location.getNamespace());
 
                 // Also try to detect resource packs
-                ResourceLocation textureLocation = ResourceLocation.fromNamespaceAndPath(location.getNamespace(), "textures/" + location.getPath() + ".png");
+                Identifier textureLocation = Identifier.fromNamespaceAndPath(location.getNamespace(), "textures/" + location.getPath() + ".png");
                 Minecraft.getInstance().getResourceManager().getResource(textureLocation)
                         .ifPresent(resource -> data.sources.add(Utils.beatifyPackID(resource.sourcePackId())));
             }

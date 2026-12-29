@@ -1,12 +1,12 @@
 package net.conczin.immersive_furniture.client.gui.widgets;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class StateImageButton extends LegacyImageButton {
     private boolean enabled = true;
 
-    public StateImageButton(int x, int y, int width, int height, int xTexStart, int yTexStart, ResourceLocation resourceLocation, int textureWidth, int textureHeight, OnPress onPress, Component message) {
+    public StateImageButton(int x, int y, int width, int height, int xTexStart, int yTexStart, Identifier resourceLocation, int textureWidth, int textureHeight, OnPress onPress, Component message) {
         super(x, y, width, height, xTexStart, yTexStart, height, resourceLocation, textureWidth, textureHeight, onPress, message);
     }
 

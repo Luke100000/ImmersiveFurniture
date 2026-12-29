@@ -5,6 +5,7 @@ import net.conczin.immersive_furniture.Sounds;
 import net.conczin.immersive_furniture.block.Blocks;
 import net.conczin.immersive_furniture.block.entity.BlockEntityTypes;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
+import net.conczin.immersive_furniture.data.ServerFurnitureRegistry;
 import net.conczin.immersive_furniture.entity.Entities;
 import net.conczin.immersive_furniture.item.Items;
 import net.conczin.immersive_furniture.network.ImmersivePayload;
@@ -15,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.storage.LevelResource;
@@ -22,12 +24,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
+import java.util.Set;
 import java.util.function.Consumer;
 
 @Mod(Common.MOD_ID)
@@ -47,9 +51,8 @@ public final class CommonNeoForge {
 
         if (event.getRegistryKey() == Registries.BLOCK_ENTITY_TYPE) {
             event.register(Registries.BLOCK_ENTITY_TYPE, helper ->
-                    BlockEntityTypes.register((name, factory, block) -> {
-                        //noinspection DataFlowIssue
-                        BlockEntityType<?> build = BlockEntityType.Builder.of(factory::create, block).build(null);
+                    BlockEntityTypes.register((name, factory, blocks) -> {
+                        BlockEntityType<?> build = new BlockEntityType<>(factory::create, Set.of(blocks));
                         helper.register(name, build);
                         return build;
                     }));
@@ -76,7 +79,6 @@ public final class CommonNeoForge {
     public static void registerNetwork(final RegisterPayloadHandlersEvent event) {
         Network.register(new NeoForgeRegistrar(event.registrar("1")));
         Network.registerSender(PacketDistributor::sendToPlayer);
-        Network.registerClientSender(PacketDistributor::sendToServer);
     }
 
     @SubscribeEvent
@@ -93,5 +95,12 @@ public final class CommonNeoForge {
     @SubscribeEvent
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {
         FurnitureDataManager.setWorldRoot(event.getServer().getWorldPath(LevelResource.ROOT));
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ServerFurnitureRegistry.syncWithPlayer(player);
+        }
     }
 }

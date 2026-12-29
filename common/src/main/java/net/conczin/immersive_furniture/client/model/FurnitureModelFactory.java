@@ -1,20 +1,24 @@
 package net.conczin.immersive_furniture.client.model;
 
-import com.mojang.datafixers.util.Either;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.math.Quadrant;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.gui.ArtisansWorkstationEditorScreen;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.TransparencyType;
+import net.conczin.immersive_furniture.mixin.client.SpriteContentsAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.*;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.Material;
+import net.minecraft.client.resources.model.cuboid.CuboidFace;
+import net.minecraft.client.resources.model.cuboid.CuboidModelElement;
+import net.minecraft.client.resources.model.cuboid.CuboidRotation;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
-import net.minecraft.world.inventory.InventoryMenu;
-import org.joml.Quaternionf;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.util.ARGB;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
 
@@ -22,14 +26,15 @@ import java.util.*;
 
 public class FurnitureModelFactory {
     private final boolean inEditor;
+    private final DynamicAtlas atlas;
 
     private final FurnitureData data;
     private final Set<Integer> solidStates;
-    private final Map<Integer, Map<FurnitureData.Element, Map<Direction, BlockElementFace>>> faces = new HashMap<>();
+    private final Map<Integer, Map<FurnitureData.Element, Map<Direction, CuboidFace>>> faces = new HashMap<>();
     private final List<FurnitureData.Element> elements = new LinkedList<>();
     private final FurnitureGeometryAnalyzer geometry;
     private final FurnitureFaceTextureBaker faceTextureBaker;
-    private final Map<String, Either<Material, String>> textures = new HashMap<>();
+    private final Map<String, Material> textures = new HashMap<>();
     private final Map<FurnitureData.Element, Integer> elementToIndex = new HashMap<>();
     private final Map<Integer, FurnitureData.Element> indexToElement = new HashMap<>();
 
@@ -37,6 +42,7 @@ public class FurnitureModelFactory {
 
     private FurnitureModelFactory(FurnitureData data, DynamicAtlas atlas, boolean storeTextures) {
         this.inEditor = atlas == DynamicAtlas.SCRATCH && Minecraft.getInstance().screen instanceof ArtisansWorkstationEditorScreen;
+        this.atlas = atlas;
         this.data = data;
         this.solidStates = data.getUniqueSolidStates();
 
@@ -45,16 +51,16 @@ public class FurnitureModelFactory {
         faceTextureBaker = new FurnitureFaceTextureBaker(atlas, inEditor, storeTextures, elements);
 
         // Fetch all textures
-        textures.put("0", Either.left(new Material(InventoryMenu.BLOCK_ATLAS, Common.locate("block/furniture"))));
+        textures.put("0", new Material(Common.locate("block/furniture")));
         for (FurnitureData.Element element : elements) {
-            if (element.type == FurnitureData.ElementType.SPRITE) {
-                textures.put(element.sprite.sprite.toString(), Either.left(new Material(InventoryMenu.BLOCK_ATLAS, element.sprite.sprite)));
+            if (element.type == FurnitureData.ElementType.SPRITE && element.color == -1) {
+                textures.put(element.sprite.sprite.toString(), new Material(element.sprite.sprite));
             }
         }
 
         // Fetch all faces
         for (int state : solidStates) {
-            Map<FurnitureData.Element, Map<Direction, BlockElementFace>> stateFaces = new HashMap<>();
+            Map<FurnitureData.Element, Map<Direction, CuboidFace>> stateFaces = new HashMap<>();
             for (FurnitureData.Element element : elements) {
                 if (FurnitureGeometryAnalyzer.hasFaces(element) && element.isMasked(state)) {
                     stateFaces.put(element, getFaces(element, state));
@@ -64,7 +70,7 @@ public class FurnitureModelFactory {
         }
     }
 
-    private BlockElementFace getFace(FurnitureData.Element element, Direction direction, int state) {
+    private CuboidFace getFace(FurnitureData.Element element, Direction direction, int state) {
         if (geometry.isFaceFullyContained(element, direction, state)) return null;
         return faceTextureBaker.bake(
                 element,
@@ -75,12 +81,12 @@ public class FurnitureModelFactory {
         );
     }
 
-    private BlockElement getElement(FurnitureData.Element element, int state) {
+    private CuboidModelElement getElement(FurnitureData.Element element, int state) {
         Vector3f from = new Vector3f(element.from);
         Vector3f to = new Vector3f(element.to);
 
-        Map<FurnitureData.Element, Map<Direction, BlockElementFace>> stateFaces = faces.get(state);
-        Map<Direction, BlockElementFace> elementFaces = stateFaces.getOrDefault(element, Collections.emptyMap());
+        Map<FurnitureData.Element, Map<Direction, CuboidFace>> stateFaces = faces.get(state);
+        Map<Direction, CuboidFace> elementFaces = stateFaces.getOrDefault(element, Collections.emptyMap());
 
         // If that element causes Z-fighting with another element, offset it slightly
         if (!inEditor && geometry.mightZFight(element, elementFaces, stateFaces)) {
@@ -90,77 +96,121 @@ public class FurnitureModelFactory {
             to.add(offset, offset, offset);
         }
 
-        BlockElementRotation rotation = ClientModelUtils.toBlockElementRotation(element.getRotation());
-        return new BlockElement(from, to, elementFaces, rotation, true);
+        CuboidRotation rotation = ClientModelUtils.toCuboidRotation(element.getRotation());
+        return new CuboidModelElement(from, to, elementFaces, rotation, true, element.emission);
     }
 
-    private Map<Direction, BlockElementFace> getFaces(FurnitureData.Element element, int state) {
+    private Map<Direction, CuboidFace> getFaces(FurnitureData.Element element, int state) {
         if (element.type == FurnitureData.ElementType.SPRITE) {
-            TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
-            TextureAtlasSprite sprite = atlas.getSprite(element.sprite.sprite);
+            TextureAtlas blockAtlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+            TextureAtlasSprite sprite = blockAtlas.getSprite(element.sprite.sprite);
             if (sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation())) {
                 return Map.of();
+            }
+            if (element.color != -1) {
+                CuboidFace.UVs tintedUvs = bakeTintedSprite(sprite, element.color);
+                if (tintedUvs != null) {
+                    return Map.of(
+                            Direction.NORTH, getTintedSpriteFace(element, true, tintedUvs),
+                            Direction.SOUTH, getTintedSpriteFace(element, false, tintedUvs)
+                    );
+                }
             }
             return Map.of(
                     Direction.NORTH, getSpriteFace(element, true),
                     Direction.SOUTH, getSpriteFace(element, false)
             );
         } else {
-            Map<Direction, BlockElementFace> elementFaces = new EnumMap<>(Direction.class);
+            Map<Direction, CuboidFace> elementFaces = new EnumMap<>(Direction.class);
             for (Direction direction : Direction.values()) {
-                BlockElementFace face = getFace(element, direction, state);
+                CuboidFace face = getFace(element, direction, state);
                 if (face != null) elementFaces.put(direction, face);
             }
             return elementFaces;
         }
     }
 
-    private BlockElementFace getSpriteFace(FurnitureData.Element element, boolean front) {
+    private CuboidFace.UVs bakeTintedSprite(TextureAtlasSprite sprite, int tint) {
+        NativeImage target = atlas.getPixels();
+        if (target == null) return null;
+        NativeImage source = ((SpriteContentsAccessor) sprite.contents()).getMipLevelData()[0];
+        int w = sprite.contents().width();
+        int h = sprite.contents().height();
+        DynamicAtlas.Quad quad = atlas.allocate(w, h);
+        if (quad.w() <= 0 || quad.h() <= 0) return null;
+
+        int tr = ARGB.red(tint);
+        int tg = ARGB.green(tint);
+        int tb = ARGB.blue(tint);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int src = source.getPixel(x, y);
+                int a = ARGB.alpha(src);
+                int r = (ARGB.red(src) * tr) / 255;
+                int g = (ARGB.green(src) * tg) / 255;
+                int b = (ARGB.blue(src) * tb) / 255;
+                target.setPixel(quad.x() + x, quad.y() + y, ARGB.color(a, r, g, b));
+            }
+        }
+        atlas.setDirty();
+        float uvScale = 16.0f / atlas.size;
+        return new CuboidFace.UVs(
+                quad.x() * uvScale,
+                quad.y() * uvScale,
+                (quad.x() + w) * uvScale,
+                (quad.y() + h) * uvScale
+        );
+    }
+
+    private CuboidFace getTintedSpriteFace(FurnitureData.Element element, boolean front, CuboidFace.UVs uvs) {
+        boolean reversed = front == element.sprite.mirrored;
+        int deg = front ? element.sprite.rotation : (360 - element.sprite.rotation) % 360;
+        Quadrant rot = quadrantFromDegrees(deg);
+        float minU = reversed ? uvs.maxU() : uvs.minU();
+        float maxU = reversed ? uvs.minU() : uvs.maxU();
+        return new CuboidFace(null, elementToIndex.get(element), "0", new CuboidFace.UVs(minU, uvs.minV(), maxU, uvs.maxV()), rot);
+    }
+
+    private CuboidFace getSpriteFace(FurnitureData.Element element, boolean front) {
         Vector3i size = element.getSize();
         boolean reversed = front == element.sprite.mirrored;
-        return new BlockElementFace(
+        int deg = front ? element.sprite.rotation : (360 - element.sprite.rotation) % 360;
+        return new CuboidFace(
                 null,
                 elementToIndex.get(element),
                 element.sprite.sprite.toString(),
-                new BlockFaceUV(
-                        new float[]{
-                                reversed ? size.x / element.sprite.size : 0,
-                                0,
-                                reversed ? 0 : size.x / element.sprite.size,
-                                size.y / element.sprite.size
-                        },
-                        front ? element.sprite.rotation : (360 - element.sprite.rotation) % 360
-                )
+                new CuboidFace.UVs(
+                        reversed ? size.x / element.sprite.size : 0,
+                        0,
+                        reversed ? 0 : size.x / element.sprite.size,
+                        size.y / element.sprite.size
+                ),
+                quadrantFromDegrees(deg)
         );
     }
 
-    /**
-     * Returns a block model for a specific render type
-     */
-    private BlockModel getModel(TransparencyType type, int state) {
-        return new BlockModel(
-                null,
-                elements.stream()
-                        .filter(FurnitureGeometryAnalyzer::hasFaces)
-                        .filter(e -> e.isMasked(state))
-                        .filter(e -> type == null || getTransparencyType(e) == type)
-                        .map(e -> getElement(e, state))
-                        .toList(),
-                textures,
-                false,
-                BlockModel.GuiLight.SIDE,
-                getTransforms(),
-                List.of()
-        );
+    private static Quadrant quadrantFromDegrees(int degrees) {
+        return switch (Math.floorMod(degrees, 360)) {
+            case 90 -> Quadrant.R90;
+            case 180 -> Quadrant.R180;
+            case 270 -> Quadrant.R270;
+            default -> Quadrant.R0;
+        };
     }
 
-    /**
-     * Returns a block model for every state for a specific render type
-     */
-    private Map<Integer, BlockModel> getModels(TransparencyType type) {
-        Map<Integer, BlockModel> models = new HashMap<>();
+    private List<CuboidModelElement> getElements(TransparencyType type, int state) {
+        return elements.stream()
+                .filter(FurnitureGeometryAnalyzer::hasFaces)
+                .filter(e -> e.isMasked(state))
+                .filter(e -> type == null || getTransparencyType(e) == type)
+                .map(e -> getElement(e, state))
+                .toList();
+    }
+
+    private Map<Integer, List<CuboidModelElement>> getModels(TransparencyType type) {
+        Map<Integer, List<CuboidModelElement>> models = new HashMap<>();
         for (Integer state : solidStates) {
-            models.put(state, getModel(type, state));
+            models.put(state, getElements(type, state));
         }
         return models;
     }
@@ -212,43 +262,6 @@ public class FurnitureModelFactory {
         return e.type == FurnitureData.ElementType.SPRITE ? TransparencyManager.fromSprite(e) : e.material.transparency;
     }
 
-    private ItemTransforms getTransforms() {
-        float scale = (float) (1.0 / (Math.max(16.0, data.getSize()) / 16.0));
-        float sqrtScale = (float) Math.sqrt(scale);
-        Vector3f o = new Vector3f(0.5f - data.size.x / 2.0f, 0.5f - data.size.y / 2.0f, 0.5f - data.size.z / 2.0f);
-        return new ItemTransforms(
-                getItemTransform(o, 75, 225, 0, 0, 2.5f, 0, 0.375f * sqrtScale),
-                getItemTransform(o, 75, 45, 0, 0, 2.5f, 0, 0.375f * sqrtScale),
-                getItemTransform(o, 0, 225, 0, 0, 0, 0, 0.4f * sqrtScale),
-                getItemTransform(o, 0, 45, 0, 0, 0, 0, 0.4f * sqrtScale),
-                getItemTransform(o, 0, 0, 0, 0, 0, 0, 1.0f),
-                getItemTransform(o, 30, 225, 0, 0, 0, 0, 0.625f * scale),
-                getItemTransform(o, 0, 0, 0, 0, 3.0f, 0, 0.25f * sqrtScale),
-                getItemTransform(o, 0, 0, 0, 0, 0, 0, 0.5f * scale)
-        );
-    }
-
-    private ItemTransform getItemTransform(Vector3f offset, float rotX, float rotY, float rotZ, float x, float y, float z, float scale) {
-        Vector3f offsetScaled = new Vector3f(offset).mul(scale);
-        Quaternionf rotation = new Quaternionf()
-                .rotateXYZ(
-                        (float) Math.toRadians(rotX),
-                        (float) Math.toRadians(rotY),
-                        (float) Math.toRadians(rotZ)
-                );
-        offsetScaled.rotate(rotation);
-        return new ItemTransform(
-                new Vector3f(rotX, rotY, rotZ),
-                offsetScaled.add(x / 16.0f, y / 16.0f, z / 16.0f),
-                new Vector3f(scale)
-        );
-    }
-
-
-    /**
-     * Create a furniture model and its texture.
-     * This function is somewhat slow, call async whenever possible
-     */
     public static CompositeBlockModel getModel(FurnitureData data, DynamicAtlas atlas) {
         return getModel(data, atlas, false);
     }
@@ -259,9 +272,6 @@ public class FurnitureModelFactory {
                 && element.bakedTextures.matchesSize(element.getSize());
     }
 
-    /**
-     * Bakes the faces that lack a texture into the data, keeping existing ones.
-     */
     public static void bakeMissingTextures(FurnitureData data) {
         try (var ignored = DynamicAtlas.SCRATCH.bakeLock.acquire()) {
             DynamicAtlas.SCRATCH.clear();
@@ -269,9 +279,6 @@ public class FurnitureModelFactory {
         }
     }
 
-    /**
-     * Re-bakes element textures into the data, keeping textures that cannot be regenerated from a material.
-     */
     public static void bakeTextures(FurnitureData data) {
         try (var ignored = DynamicAtlas.SCRATCH.bakeLock.acquire()) {
             for (FurnitureData.Element element : data.elements) {
@@ -287,12 +294,21 @@ public class FurnitureModelFactory {
     private static CompositeBlockModel getModel(FurnitureData data, DynamicAtlas atlas, boolean storeTextures) {
         FurnitureModelFactory factory = new FurnitureModelFactory(data, atlas, storeTextures);
 
-        // Create a model for each transparency type
-        CompositeBlockModel composite = new CompositeBlockModel(factory.indexToElement);
-        composite.addModel(RenderType.solid(), factory.getModels(TransparencyType.SOLID));
-        composite.addModel(RenderType.cutout(), factory.getModels(TransparencyType.CUTOUT));
-        composite.addModel(RenderType.cutoutMipped(), factory.getModels(TransparencyType.CUTOUT_MIPPED));
-        composite.addModel(RenderType.translucent(), factory.getModels(TransparencyType.TRANSLUCENT));
+        // Create a model for each chunk layer
+        CompositeBlockModel composite = new CompositeBlockModel(factory.indexToElement, factory.textures);
+        composite.addModel(ChunkSectionLayer.SOLID, factory.getModels(TransparencyType.SOLID));
+        List<CuboidModelElement> empty = List.of();
+        Map<Integer, List<CuboidModelElement>> cutout = new HashMap<>();
+        Map<Integer, List<CuboidModelElement>> cutoutA = factory.getModels(TransparencyType.CUTOUT);
+        Map<Integer, List<CuboidModelElement>> cutoutB = factory.getModels(TransparencyType.CUTOUT_MIPPED);
+        for (int state : factory.solidStates) {
+            List<CuboidModelElement> combined = new ArrayList<>();
+            combined.addAll(cutoutA.getOrDefault(state, empty));
+            combined.addAll(cutoutB.getOrDefault(state, empty));
+            if (!combined.isEmpty()) cutout.put(state, combined);
+        }
+        composite.addModel(ChunkSectionLayer.CUTOUT, cutout);
+        composite.addModel(ChunkSectionLayer.TRANSLUCENT, factory.getModels(TransparencyType.TRANSLUCENT));
         return composite;
     }
 }

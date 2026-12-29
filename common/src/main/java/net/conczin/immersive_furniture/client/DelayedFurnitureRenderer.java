@@ -40,7 +40,7 @@ public class DelayedFurnitureRenderer {
 
         // Re-render chunks where furniture failed to render
         Minecraft client = Minecraft.getInstance();
-        if (client.level != null && (client.level.getDayTime() % 20 == 0 || quickCheck) && !delayedRendering.isEmpty()) {
+        if (client.level != null && (client.level.getGameTime() % 20 == 0 || quickCheck) && !delayedRendering.isEmpty()) {
             quickCheck = false;
 
             Iterator<Map.Entry<Long, Function<BlockPos, Status>>> it = delayedRendering.entrySet().iterator();

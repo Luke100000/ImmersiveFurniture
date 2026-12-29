@@ -7,8 +7,8 @@ import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.conczin.immersive_furniture.data.TransparencyType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.model.BlockElementFace;
-import net.minecraft.client.renderer.block.model.BlockFaceUV;
+import net.minecraft.client.resources.model.cuboid.CuboidFace;
+import com.mojang.math.Quadrant;
 import net.minecraft.core.Direction;
 import org.joml.Quaternionf;
 import org.joml.Vector2i;
@@ -32,7 +32,7 @@ final class FurnitureFaceTextureBaker {
         this.elements = elements;
     }
 
-    BlockElementFace bake(
+    CuboidFace bake(
             FurnitureData.Element element,
             Direction direction,
             int state,
@@ -51,16 +51,17 @@ final class FurnitureFaceTextureBaker {
         }
 
         float uvScale = 16.0f / atlas.size;
-        return new BlockElementFace(
+        return new CuboidFace(
                 cullDirection,
                 tintIndex,
                 "0",
-                new BlockFaceUV(new float[]{
+                new CuboidFace.UVs(
                         quad.x() * uvScale,
                         quad.y() * uvScale,
                         (quad.x() + dimensions.x()) * uvScale,
                         (quad.y() + dimensions.y()) * uvScale
-                }, 0)
+                ),
+                Quadrant.R0
         );
     }
 
@@ -102,7 +103,7 @@ final class FurnitureFaceTextureBaker {
                         : shadePixel(element, direction, dimensions, x, y, rotation, center, lightEffect,
                         aoSampler, position);
                 baked[index] = color;
-                pixels.setPixelRGBA(quad.x() + x, quad.y() + y, color);
+                pixels.setPixel(quad.x() + x, quad.y() + y, color);
             }
         }
 
@@ -181,14 +182,14 @@ final class FurnitureFaceTextureBaker {
     private static void padTexture(NativeImage pixels, Vector2i dimensions, DynamicAtlas.Quad quad) {
         for (int x = dimensions.x(); x < quad.w(); x++) {
             for (int y = 0; y < dimensions.y(); y++) {
-                pixels.setPixelRGBA(quad.x() + x, quad.y() + y,
-                        pixels.getPixelRGBA(quad.x() + x - 1, quad.y() + y));
+                pixels.setPixel(quad.x() + x, quad.y() + y,
+                        pixels.getPixel(quad.x() + x - 1, quad.y() + y));
             }
         }
         for (int y = dimensions.y(); y < quad.h(); y++) {
             for (int x = 0; x < quad.w(); x++) {
-                pixels.setPixelRGBA(quad.x() + x, quad.y() + y,
-                        pixels.getPixelRGBA(quad.x() + x, quad.y() + y - 1));
+                pixels.setPixel(quad.x() + x, quad.y() + y,
+                        pixels.getPixel(quad.x() + x, quad.y() + y - 1));
             }
         }
     }
