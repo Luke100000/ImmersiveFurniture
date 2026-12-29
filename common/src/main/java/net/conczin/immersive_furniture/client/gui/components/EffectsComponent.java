@@ -5,6 +5,9 @@ import net.conczin.immersive_furniture.client.gui.widgets.BoundedIntSliderButton
 import net.conczin.immersive_furniture.client.gui.widgets.HSVColorPicker;
 import net.conczin.immersive_furniture.data.FurnitureData;
 
+import java.util.function.ObjIntConsumer;
+import java.util.function.ToDoubleFunction;
+
 public class EffectsComponent extends ScreenComponent {
     public EffectsComponent(ArtisansWorkstationEditorScreen screen) {
         super(screen);
@@ -40,54 +43,32 @@ public class EffectsComponent extends ScreenComponent {
         if (firstElement == null) return y;
         if (firstElement.type != FurnitureData.ElementType.ELEMENT) return y;
 
-        // Roundness
-        BoundedIntSliderButton lightLevelSlider = new BoundedIntSliderButton(x + 6, y, width - 12, 20,
-                "gui.immersive_furniture.roundness",
-                (int) firstElement.material.lightEffect.roundness, -100, 100);
-        lightLevelSlider.setCallback(i -> screen.selectedElements.forEach(e -> e.material.lightEffect.roundness = i));
-        screen.addRenderableWidget(lightLevelSlider);
-        y += 22;
-
-        // Brightness
-        BoundedIntSliderButton brightnessSlider = new BoundedIntSliderButton(x + 6, y, width - 12, 20,
-                "gui.immersive_furniture.brightness",
-                (int) firstElement.material.lightEffect.brightness, -100, 100);
-        brightnessSlider.setCallback(i -> screen.selectedElements.forEach(e -> e.material.lightEffect.brightness = i));
-        screen.addRenderableWidget(brightnessSlider);
-        y += 22;
-
-        // Contrast
-        BoundedIntSliderButton contrastSlider = new BoundedIntSliderButton(x + 6, y, width - 12, 20,
-                "gui.immersive_furniture.contrast",
-                (int) firstElement.material.lightEffect.contrast, -100, 100);
-        contrastSlider.setCallback(i -> screen.selectedElements.forEach(e -> e.material.lightEffect.contrast = i));
-        screen.addRenderableWidget(contrastSlider);
-        y += 22;
-
-        // Hue
-        BoundedIntSliderButton hueSlider = new BoundedIntSliderButton(x + 6, y, width - 12, 20,
-                "gui.immersive_furniture.hue",
-                (int) firstElement.material.lightEffect.hue, -100, 100);
-        hueSlider.setCallback(i -> screen.selectedElements.forEach(e -> e.material.lightEffect.hue = i));
-        screen.addRenderableWidget(hueSlider);
-        y += 22;
-
-        // Saturation
-        BoundedIntSliderButton saturationSlider = new BoundedIntSliderButton(x + 6, y, width - 12, 20,
-                "gui.immersive_furniture.saturation",
-                (int) firstElement.material.lightEffect.saturation, -100, 100);
-        saturationSlider.setCallback(i -> screen.selectedElements.forEach(e -> e.material.lightEffect.saturation = i));
-        screen.addRenderableWidget(saturationSlider);
-        y += 22;
-
-        // Value
-        BoundedIntSliderButton valueSlider = new BoundedIntSliderButton(x + 6, y, width - 12, 20,
-                "gui.immersive_furniture.value",
-                (int) firstElement.material.lightEffect.value, -100, 100);
-        valueSlider.setCallback(i -> screen.selectedElements.forEach(e -> e.material.lightEffect.value = i));
-        screen.addRenderableWidget(valueSlider);
-        y += 22;
+        y = addEffectSlider(x, y, width, "gui.immersive_furniture.roundness", firstElement, e -> e.roundness, (e, v) -> e.roundness = v);
+        y = addEffectSlider(x, y, width, "gui.immersive_furniture.brightness", firstElement, e -> e.brightness, (e, v) -> e.brightness = v);
+        y = addEffectSlider(x, y, width, "gui.immersive_furniture.contrast", firstElement, e -> e.contrast, (e, v) -> e.contrast = v);
+        y = addEffectSlider(x, y, width, "gui.immersive_furniture.hue", firstElement, e -> e.hue, (e, v) -> e.hue = v);
+        y = addEffectSlider(x, y, width, "gui.immersive_furniture.saturation", firstElement, e -> e.saturation, (e, v) -> e.saturation = v);
+        y = addEffectSlider(x, y, width, "gui.immersive_furniture.value", firstElement, e -> e.value, (e, v) -> e.value = v);
 
         return y;
+    }
+
+    private int addEffectSlider(
+            int x, int y, int width, String key,
+            FurnitureData.Element first,
+            ToDoubleFunction<FurnitureData.LightMaterialEffect> getter,
+            ObjIntConsumer<FurnitureData.LightMaterialEffect> setter
+    ) {
+        BoundedIntSliderButton slider = new BoundedIntSliderButton(
+                x + 6, y, width - 12, 20, key,
+                (int) getter.applyAsDouble(first.material.lightEffect), -100, 100
+        );
+        slider.setCallback(value -> {
+            for (FurnitureData.Element element : screen.selectedElements) {
+                setter.accept(element.material.lightEffect, value);
+            }
+        });
+        screen.addRenderableWidget(slider);
+        return y + 22;
     }
 }

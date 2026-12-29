@@ -46,13 +46,11 @@ public class MaterialsComponent extends ListComponent {
 
             // Toggle repeat
             repeatButton = addToggleButton(leftPos + 6 + 54, topPos + 22, 16, 144, 192, "gui.immersive_furniture.repeat", () -> {
-                if (element.material.wrap == FurnitureData.WrapMode.EXPAND) {
-                    screen.selectedElements.forEach(e -> e.material.wrap = FurnitureData.WrapMode.REPEAT);
-                    repeatButton.setEnabled(false);
-                } else {
-                    screen.selectedElements.forEach(e -> e.material.wrap = FurnitureData.WrapMode.EXPAND);
-                    repeatButton.setEnabled(true);
-                }
+                FurnitureData.WrapMode wrap = element.material.wrap == FurnitureData.WrapMode.EXPAND
+                        ? FurnitureData.WrapMode.REPEAT
+                        : FurnitureData.WrapMode.EXPAND;
+                screen.selectedElements.forEach(e -> e.material.wrap = wrap);
+                repeatButton.setEnabled(wrap == FurnitureData.WrapMode.EXPAND);
             });
             repeatButton.setEnabled(element.material.wrap == FurnitureData.WrapMode.EXPAND);
 
