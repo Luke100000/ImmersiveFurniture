@@ -253,11 +253,32 @@ public class FurnitureModelFactory {
         return getModel(data, atlas, false);
     }
 
+    public static boolean shouldReuseBakedTextures(FurnitureData.Element element) {
+        return element.type == FurnitureData.ElementType.ELEMENT
+                && !MaterialRegistry.INSTANCE.hasMaterial(element.material.source)
+                && element.bakedTextures.matchesSize(element.getSize());
+    }
+
     /**
      * Bakes the faces that lack a texture into the data, keeping existing ones.
      */
     public static void bakeMissingTextures(FurnitureData data) {
         try (var ignored = DynamicAtlas.SCRATCH.bakeLock.acquire()) {
+            DynamicAtlas.SCRATCH.clear();
+            getModel(data, DynamicAtlas.SCRATCH, true);
+        }
+    }
+
+    /**
+     * Re-bakes element textures into the data, keeping textures that cannot be regenerated from a material.
+     */
+    public static void bakeTextures(FurnitureData data) {
+        try (var ignored = DynamicAtlas.SCRATCH.bakeLock.acquire()) {
+            for (FurnitureData.Element element : data.elements) {
+                if (element.type == FurnitureData.ElementType.ELEMENT && !shouldReuseBakedTextures(element)) {
+                    element.bakedTextures.clear();
+                }
+            }
             DynamicAtlas.SCRATCH.clear();
             getModel(data, DynamicAtlas.SCRATCH, true);
         }

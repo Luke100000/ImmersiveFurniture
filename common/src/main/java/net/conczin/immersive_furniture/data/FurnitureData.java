@@ -98,8 +98,11 @@ public class FurnitureData {
         }
     }
 
-    @SuppressWarnings("CopyConstructorMissesField")
     public FurnitureData(FurnitureData data) {
+        this(data, true);
+    }
+
+    private FurnitureData(FurnitureData data, boolean copyBakedTextures) {
         this.name = data.name;
         this.tag = data.tag;
         this.tags.addAll(data.tags);
@@ -116,7 +119,7 @@ public class FurnitureData {
         this.lastTick = 0;
 
         for (Element element : data.elements) {
-            this.elements.add(new Element(element));
+            this.elements.add(new Element(element, copyBakedTextures));
         }
 
         this.size = new Vector3i(data.size.x, data.size.y, data.size.z);
@@ -274,7 +277,7 @@ public class FurnitureData {
     }
 
     public String computeHash() {
-        return Utils.hashNbt(new FurnitureData(this).toTag());
+        return Utils.hashNbt(new FurnitureData(this, false).toTag());
     }
 
     public void invalidateHash() {
@@ -289,7 +292,6 @@ public class FurnitureData {
         requestedSubShapes.clear();
         for (Element element : elements) {
             element.rotationAxes = null;
-            element.bakedTextures.clear();
         }
     }
 
@@ -783,7 +785,8 @@ public class FurnitureData {
             this.mask = NBTHelper.getInt(tag, "Mask", this.mask);
             this.bakedTextures = new ElementBakedTextures(
                     tag.getCompound("BakedTexture"),
-                    tag.getCompound("BakedTextures")
+                    tag.getCompound("BakedTextures"),
+                    this.getSize()
             );
             if (!tag.getCompound("Material").contains("Source") && !this.bakedTextures.isEmpty()) {
                 this.material.source = null;
@@ -791,6 +794,10 @@ public class FurnitureData {
         }
 
         public Element(Element element) {
+            this(element, true);
+        }
+
+        private Element(Element element, boolean copyBakedTextures) {
             this.from = new Vector3f(element.from);
             this.to = new Vector3f(element.to);
             this.axis = element.axis;
@@ -804,7 +811,14 @@ public class FurnitureData {
             this.soundEmitter = new SoundEmitter(element.soundEmitter);
             this.playerPose = new PlayerPose(element.playerPose);
             this.sprite = new Sprite(element.sprite);
-            this.bakedTextures = new ElementBakedTextures();
+            if (copyBakedTextures) {
+                this.bakedTextures = new ElementBakedTextures(element.bakedTextures);
+                if (!this.bakedTextures.isEmpty() && this.bakedTextures.getSize() == null) {
+                    this.bakedTextures.setSize(this.getSize());
+                }
+            } else {
+                this.bakedTextures = new ElementBakedTextures();
+            }
             this.rotationAxes = null;
         }
 
@@ -826,7 +840,11 @@ public class FurnitureData {
 
             if (type == ElementType.ELEMENT) {
                 tag.put("Material", material.toTag());
-                bakedTextures.save(tag);
+                if (bakedTextures.matchesSize(getSize())) {
+                    bakedTextures.save(tag);
+                } else {
+                    ElementBakedTextures.saveEmpty(tag);
+                }
             } else if (type == ElementType.PARTICLE_EMITTER) {
                 tag.put("ParticleEmitter", particleEmitter.toTag());
             } else if (type == ElementType.SOUND_EMITTER) {
@@ -982,14 +1000,33 @@ public class FurnitureData {
 
     public static class ElementBakedTextures {
         public Map<Direction, Map<Integer, int[]>> textures = new ConcurrentHashMap<>();
+        private volatile Vector3i size;
 
         public ElementBakedTextures() {
 
         }
 
+        public ElementBakedTextures(ElementBakedTextures other) {
+            this.size = other.size == null ? null : new Vector3i(other.size);
+            for (Map.Entry<Direction, Map<Integer, int[]>> directionEntry : other.textures.entrySet()) {
+                Map<Integer, int[]> copiedStates = new ConcurrentHashMap<>();
+                for (Map.Entry<Integer, int[]> stateEntry : directionEntry.getValue().entrySet()) {
+                    copiedStates.put(stateEntry.getKey(), stateEntry.getValue().clone());
+                }
+                this.textures.put(directionEntry.getKey(), copiedStates);
+            }
+        }
+
         public ElementBakedTextures(CompoundTag primary, CompoundTag secondary) {
+            this(primary, secondary, null);
+        }
+
+        public ElementBakedTextures(CompoundTag primary, CompoundTag secondary, Vector3i size) {
             loadTextures(primary);
             loadTextures(secondary);
+            if (!textures.isEmpty() && size != null) {
+                this.size = new Vector3i(size);
+            }
         }
 
         private void loadTextures(CompoundTag secondary) {
@@ -1022,17 +1059,42 @@ public class FurnitureData {
             tag.put("BakedTextures", secondary);
         }
 
+        public static void saveEmpty(CompoundTag tag) {
+            tag.put("BakedTexture", new CompoundTag());
+            tag.put("BakedTextures", new CompoundTag());
+        }
+
         public void clear() {
             textures.clear();
+            size = null;
         }
 
         public boolean isEmpty() {
             return textures.isEmpty();
         }
 
+        public Vector3i getSize() {
+            return size;
+        }
+
+        public void setSize(Vector3i size) {
+            this.size = size == null ? null : new Vector3i(size);
+        }
+
+        public boolean matchesSize(Vector3i elementSize) {
+            Vector3i currentSize = this.size;
+            return !textures.isEmpty() && (currentSize == null || currentSize.equals(elementSize));
+        }
+
         public int[] get(Direction direction, int state) {
             Map<Integer, int[]> states = textures.get(direction);
-            return states == null ? null : states.getOrDefault(state, states.get(0));
+            if (states == null) return null;
+            int[] baked = states.get(state);
+            if (baked != null) return baked;
+            baked = states.get(0);
+            if (baked != null) return baked;
+            Iterator<int[]> iterator = states.values().iterator();
+            return iterator.hasNext() ? iterator.next() : null;
         }
 
         public void put(Direction direction, int state, int[] baked) {

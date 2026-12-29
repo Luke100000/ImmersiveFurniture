@@ -199,7 +199,15 @@ public class SettingsComponent extends ScreenComponent {
         for (FurnitureData.Element element : data.elements) {
             if (element.type != FurnitureData.ElementType.ELEMENT) continue;
             MaterialSource source = MaterialRegistry.INSTANCE.getMaterial(element.material.source);
-            if (source == null) source = MaterialSource.DEFAULT;
+            if (source == null) {
+                if (FurnitureModelFactory.shouldReuseBakedTextures(element)) {
+                    if (element.material.source != null) {
+                        data.sources.add(element.material.source.getNamespace());
+                    }
+                    continue;
+                }
+                source = MaterialSource.DEFAULT;
+            }
 
             for (Direction value : Direction.values()) {
                 ResourceLocation location = source.getMaterial(value).sprite().contents().name();
@@ -234,9 +242,6 @@ public class SettingsComponent extends ScreenComponent {
         // Bake after all metadata changes so the preview cache uses the final saved hash.
         data.invalidateHash();
         TransparencyManager.prepare(data);
-        try (var ignored = DynamicAtlas.SCRATCH.bakeLock.acquire()) {
-            DynamicAtlas.SCRATCH.clear();
-            FurnitureModelFactory.getModel(data, DynamicAtlas.SCRATCH);
-        }
+        FurnitureModelFactory.bakeTextures(data);
     }
 }

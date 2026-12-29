@@ -28,7 +28,7 @@ final class FurnitureFaceTextureBaker {
     FurnitureFaceTextureBaker(DynamicAtlas atlas, boolean inEditor, boolean storeTextures, List<FurnitureData.Element> elements) {
         this.atlas = atlas;
         this.inEditor = inEditor;
-        this.storeTextures = inEditor || storeTextures;
+        this.storeTextures = storeTextures;
         this.elements = elements;
     }
 
@@ -82,7 +82,8 @@ final class FurnitureFaceTextureBaker {
         NativeImage pixels = atlas.getPixels();
         assert pixels != null;
 
-        int[] baked = inEditor ? null : element.bakedTextures.get(direction, state);
+        boolean reuseBaked = !inEditor || FurnitureModelFactory.shouldReuseBakedTextures(element);
+        int[] baked = reuseBaked ? element.bakedTextures.get(direction, state) : null;
         boolean useBaked = baked != null && baked.length == dimensions.x * dimensions.y;
         if (!useBaked) baked = new int[dimensions.x * dimensions.y];
 
@@ -107,7 +108,10 @@ final class FurnitureFaceTextureBaker {
 
         padTexture(pixels, dimensions, quad);
         atlas.setDirty();
-        if (storeTextures && !useBaked) element.bakedTextures.put(direction, state, baked);
+        if (storeTextures && !useBaked) {
+            element.bakedTextures.put(direction, state, baked);
+            element.bakedTextures.setSize(element.getSize());
+        }
     }
 
     private int shadePixel(

@@ -221,12 +221,13 @@ public class FurnitureModelBaker {
                 return cachedBakedModelSet.get(yRot, state);
             } else {
                 float previousUsage = atlas.getUsage();
+                int generation = atlas.getCacheGeneration();
                 CompositeBlockModel model = FurnitureModelFactory.getModel(data, atlas);
                 atlas.uploadIfDirty();
 
-                // Only cache if the hash is still the same
+                // Only cache if neither the model nor the atlas cache changed mid-bake
                 CachedBakedModelSet modelSet = new CachedBakedModelSet(atlas, model);
-                if (hash.equals(data.computeHash())) {
+                if (generation == atlas.getCacheGeneration() && hash.equals(data.computeHash())) {
                     atlas.knownFurniture.put(hash, modelSet);
                 }
 

@@ -87,6 +87,21 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     public ArtisansWorkstationEditorScreen(FurnitureData data) {
         this.data = data;
+
+        for (FurnitureData.Element element : data.elements) {
+            if (!element.bakedTextures.isEmpty() && element.bakedTextures.getSize() == null) {
+                element.bakedTextures.setSize(element.getSize());
+            }
+        }
+
+        DynamicAtlas.SCRATCH.invalidateKnownFurniture();
+    }
+
+    public void clearBakedTextures(FurnitureData.Element element) {
+        if (!element.bakedTextures.isEmpty()) {
+            element.bakedTextures.clear();
+            DynamicAtlas.SCRATCH.invalidateKnownFurniture();
+        }
     }
 
     @Override
@@ -487,6 +502,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                     selectedElement.material = new FurnitureData.Material(element.material);
                     selectedElement.color = element.color;
                     selectedElement.emission = element.emission;
+                    clearBakedTextures(selectedElement);
                 }
                 init();
             }
@@ -499,6 +515,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 CompoundTag oldData = history.removeFirst();
                 if (oldData != null) {
                     data = new FurnitureData(oldData);
+                    DynamicAtlas.SCRATCH.invalidateKnownFurniture();
                     selectedElements.clear();
                     init();
                 }
@@ -785,6 +802,11 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     public void addHistory() {
         String hash = data.getHash();
         if (!lastHistoryHash.equals(hash)) {
+            for (FurnitureData.Element element : data.elements) {
+                if (element.type == FurnitureData.ElementType.ELEMENT && !element.bakedTextures.matchesSize(element.getSize())) {
+                    clearBakedTextures(element);
+                }
+            }
             lastHistoryHash = hash;
             if (history.size() >= MAX_HISTORY_SIZE) {
                 history.removeLast();

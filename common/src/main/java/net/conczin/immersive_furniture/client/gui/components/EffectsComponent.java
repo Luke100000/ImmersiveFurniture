@@ -65,7 +65,10 @@ public class EffectsComponent extends ScreenComponent {
         );
         slider.setCallback(value -> {
             for (FurnitureData.Element element : screen.selectedElements) {
-                setter.accept(element.material.lightEffect, value);
+                if (getter.applyAsDouble(element.material.lightEffect) != value) {
+                    setter.accept(element.material.lightEffect, value);
+                    screen.clearBakedTextures(element);
+                }
             }
         });
         screen.addRenderableWidget(slider);

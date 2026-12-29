@@ -75,6 +75,7 @@ public class TransparencyManager {
     public static void prepare(FurnitureData data) {
         for (FurnitureData.Element element : data.elements) {
             if (element.type == FurnitureData.ElementType.ELEMENT) {
+                if (FurnitureModelFactory.shouldReuseBakedTextures(element)) continue;
                 BlockState state = (element.material.source == null ? Blocks.AIR : BuiltInRegistries.BLOCK.get(element.material.source)).defaultBlockState();
                 RenderType renderType = ItemBlockRenderTypes.getChunkRenderType(state);
                 element.material.transparency = fromRenderType(renderType);

@@ -38,7 +38,12 @@ public class MaterialsComponent extends ListComponent {
             int i = 0;
             for (FurnitureData.MaterialAxis axis : FurnitureData.MaterialAxis.values()) {
                 addToggleButton(leftPos + 6 + i * 18, topPos + 22, 16, 16 + i * 16, 192, "", () -> {
-                    screen.selectedElements.forEach(e -> e.material.axis = axis);
+                    screen.selectedElements.forEach(e -> {
+                        if (e.material.axis != axis) {
+                            e.material.axis = axis;
+                            screen.clearBakedTextures(e);
+                        }
+                    });
                     screen.init();
                 }).setEnabled(element.material.axis != axis);
                 i++;
@@ -49,7 +54,12 @@ public class MaterialsComponent extends ListComponent {
                 FurnitureData.WrapMode wrap = element.material.wrap == FurnitureData.WrapMode.EXPAND
                         ? FurnitureData.WrapMode.REPEAT
                         : FurnitureData.WrapMode.EXPAND;
-                screen.selectedElements.forEach(e -> e.material.wrap = wrap);
+                screen.selectedElements.forEach(e -> {
+                    if (e.material.wrap != wrap) {
+                        e.material.wrap = wrap;
+                        screen.clearBakedTextures(e);
+                    }
+                });
                 repeatButton.setEnabled(wrap == FurnitureData.WrapMode.EXPAND);
             });
             repeatButton.setEnabled(element.material.wrap == FurnitureData.WrapMode.EXPAND);
@@ -81,7 +91,12 @@ public class MaterialsComponent extends ListComponent {
                         b -> {
                             MaterialSource material = ((MaterialButton) b).getMaterial();
                             if (material != null) {
-                                screen.selectedElements.forEach(e -> e.material.source = material.location());
+                                screen.selectedElements.forEach(e -> {
+                                    if (!material.location().equals(e.material.source)) {
+                                        e.material.source = material.location();
+                                        screen.clearBakedTextures(e);
+                                    }
+                                });
                                 screen.init();
                             }
                         }
