@@ -7,7 +7,6 @@ import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector2i;
 import org.joml.Vector3f;
-import org.joml.Vector3i;
 
 public class ModelUtils {
     public static Vector2i getFaceDimensions(FurnitureData.Element element, Direction direction) {
@@ -34,52 +33,39 @@ public class ModelUtils {
         }
     }
 
-    public static Vector3i to3D(FurnitureData.Element element, Direction direction, int x, int y, Vector3i target) {
-        switch (direction) {
-            case UP -> {
-                return target.set(
-                        (int) element.from.x + x,
-                        (int) element.to.y,
-                        (int) element.from.z + y
-                );
-            }
-            case DOWN -> {
-                return target.set(
-                        (int) element.from.x + x,
-                        (int) element.from.y,
-                        (int) element.to.z - y
-                );
-            }
-            case NORTH -> {
-                return target.set(
-                        (int) element.to.x - x,
-                        (int) element.to.y - y,
-                        (int) element.from.z
-                );
-            }
-            case SOUTH -> {
-                return target.set(
-                        (int) element.from.x + x,
-                        (int) element.to.y - y,
-                        (int) element.to.z
-                );
-            }
-            case WEST -> {
-                return target.set(
-                        (int) element.from.x,
-                        (int) element.to.y - y,
-                        (int) element.from.z + x
-                );
-            }
-            case EAST -> {
-                return target.set(
-                        (int) element.to.x,
-                        (int) element.to.y - y,
-                        (int) element.to.z - x
-                );
-            }
-            default -> throw new IllegalArgumentException("Invalid direction: " + direction);
-        }
+    public static Vector3f to3D(FurnitureData.Element element, Direction direction, int x, int y, Vector3f target) {
+        return switch (direction) {
+            case UP -> target.set(
+                    element.from.x + x + 0.5f,
+                    element.to.y,
+                    element.from.z + y + 0.5f
+            );
+            case DOWN -> target.set(
+                    element.from.x + x + 0.5f,
+                    element.from.y,
+                    element.to.z - y - 0.5f
+            );
+            case NORTH -> target.set(
+                    element.to.x - x - 0.5f,
+                    element.to.y - y - 0.5f,
+                    element.from.z
+            );
+            case SOUTH -> target.set(
+                    element.from.x + x + 0.5f,
+                    element.to.y - y - 0.5f,
+                    element.to.z
+            );
+            case WEST -> target.set(
+                    element.from.x,
+                    element.to.y - y - 0.5f,
+                    element.from.z + x + 0.5f
+            );
+            case EAST -> target.set(
+                    element.to.x,
+                    element.to.y - y - 0.5f,
+                    element.to.z - x - 0.5f
+            );
+        };
     }
 
     public record AxisAngle(Direction.Axis axis, float angle) {

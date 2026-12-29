@@ -1,13 +1,12 @@
 package net.conczin.immersive_furniture.client.model;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import net.conczin.immersive_furniture.data.ElementRotation;
 import net.conczin.immersive_furniture.data.FurnitureData;
+import net.minecraft.core.Direction;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.joml.Vector3i;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,12 +14,13 @@ import java.util.List;
 import static net.conczin.immersive_furniture.data.ModelUtils.getElementRotation;
 
 public class AmbientOcclusion {
-    private static final double SAMPLE_RESOLUTION = Math.sqrt(3);
     private static final float RESOLUTION = 0.25f;
+    private static final float CELL_HALF = 0.5f / RESOLUTION;
     private static final float BOUNDS_EPSILON = 0.0001f;
     private static final long COORDINATE_MASK = (1L << 20) - 1L;
 
     private static final class PrecomputedElement {
+        private final FurnitureData.Element element;
         private final float originX;
         private final float originY;
         private final float originZ;
@@ -42,6 +42,7 @@ public class AmbientOcclusion {
         private final float opacity;
 
         private PrecomputedElement(FurnitureData.Element element, Quaternionf rotation, Vector3f origin, float opacity) {
+            this.element = element;
             originX = origin.x;
             originY = origin.y;
             originZ = origin.z;
@@ -83,10 +84,11 @@ public class AmbientOcclusion {
     private final Long2ObjectOpenHashMap<PrecomputedElement[]> elementCache = new Long2ObjectOpenHashMap<>();
     private boolean prepared;
 
-    final static List<Vector3f> kernel = new ArrayList<>();
+    private static final Vector3f[][] FACE_KERNELS = new Vector3f[Direction.values().length][];
 
     static {
         int radius = 4;
+        List<Vector3f> kernel = new ArrayList<>();
         for (float x = -radius; x <= radius; x++) {
             for (float y = -radius; y <= radius; y++) {
                 for (float z = -radius; z <= radius; z++) {
@@ -97,19 +99,26 @@ public class AmbientOcclusion {
                 }
             }
         }
+        for (Direction direction : Direction.values()) {
+            Vector3f normal = direction.step();
+            List<Vector3f> faceOffsets = new ArrayList<>();
+            for (Vector3f offset : kernel) {
+                if (normal.dot(offset) > 0) {
+                    faceOffsets.add(offset);
+                }
+            }
+            FACE_KERNELS[direction.ordinal()] = faceOffsets.toArray(new Vector3f[0]);
+        }
     }
 
-    private static long getKey(float x, float y, float z) {
-        int gx = Math.round(x * RESOLUTION);
-        int gy = Math.round(y * RESOLUTION);
-        int gz = Math.round(z * RESOLUTION);
+    private static long packKey(int gx, int gy, int gz) {
         return ((long) gx & COORDINATE_MASK) << 40 |
                ((long) gy & COORDINATE_MASK) << 20 |
                ((long) gz & COORDINATE_MASK);
     }
 
-    private ObjectOpenHashSet<PrecomputedElement> getElementsForPlacement(float x, float y, float z) {
-        return placementCache.computeIfAbsent(getKey(x, y, z), ignored -> new ObjectOpenHashSet<>());
+    private static long getKey(float x, float y, float z) {
+        return packKey(Math.round(x * RESOLUTION), Math.round(y * RESOLUTION), Math.round(z * RESOLUTION));
     }
 
     private void prepare() {
@@ -126,47 +135,68 @@ public class AmbientOcclusion {
         if (prepared) throw new IllegalStateException("Cannot place elements after AO sampling has started");
 
         Vector3f center = element.getCenter();
-        Vector3i size = element.getSize();
-
-        ElementRotation elementRotation = element.getRotation();
-        Quaternionf rotation = getElementRotation(elementRotation);
+        Quaternionf rotation = getElementRotation(element.getRotation());
         PrecomputedElement precomputed = new PrecomputedElement(
                 element,
-                new Quaternionf(rotation).conjugate(), element.getOrigin().mul(16.0f),
+                new Quaternionf(rotation).conjugate(),
+                center,
                 opacity
         );
+        if (precomputed.minX >= precomputed.maxX || precomputed.minY >= precomputed.maxY || precomputed.minZ >= precomputed.maxZ) {
+            return;
+        }
 
-        Vector3f nx = rotation.transform(new Vector3f(size.x(), 0, 0));
-        Vector3f ny = rotation.transform(new Vector3f(0, size.y(), 0));
-        Vector3f nz = rotation.transform(new Vector3f(0, 0, size.z()));
+        float hx = (element.to.x - element.from.x) * 0.5f;
+        float hy = (element.to.y - element.from.y) * 0.5f;
+        float hz = (element.to.z - element.from.z) * 0.5f;
 
-        float buffer = (float) (2.0f * SAMPLE_RESOLUTION * RESOLUTION);
-        int width = (int) Math.ceil(size.x() * SAMPLE_RESOLUTION * RESOLUTION + buffer);
-        int height = (int) Math.ceil(size.y() * SAMPLE_RESOLUTION * RESOLUTION + buffer);
-        int depth = (int) Math.ceil(size.z() * SAMPLE_RESOLUTION * RESOLUTION + buffer);
+        // m stores the inverse rotation (world -> local), so columns of m are rows of R
+        float worldHalfX = Math.abs(precomputed.m00) * hx + Math.abs(precomputed.m10) * hy + Math.abs(precomputed.m20) * hz;
+        float worldHalfY = Math.abs(precomputed.m01) * hx + Math.abs(precomputed.m11) * hy + Math.abs(precomputed.m21) * hz;
+        float worldHalfZ = Math.abs(precomputed.m02) * hx + Math.abs(precomputed.m12) * hy + Math.abs(precomputed.m22) * hz;
 
-        for (int ix = 0; ix <= width; ix++) {
-            for (int iy = 0; iy <= height; iy++) {
-                for (int iz = 0; iz <= depth; iz++) {
-                    float sx = (ix - width / 2.0f) / (width - buffer);
-                    float sy = (iy - height / 2.0f) / (height - buffer);
-                    float sz = (iz - depth / 2.0f) / (depth - buffer);
+        int minGx = Math.round((center.x - worldHalfX - BOUNDS_EPSILON) * RESOLUTION);
+        int maxGx = Math.round((center.x + worldHalfX + BOUNDS_EPSILON) * RESOLUTION);
+        int minGy = Math.round((center.y - worldHalfY - BOUNDS_EPSILON) * RESOLUTION);
+        int maxGy = Math.round((center.y + worldHalfY + BOUNDS_EPSILON) * RESOLUTION);
+        int minGz = Math.round((center.z - worldHalfZ - BOUNDS_EPSILON) * RESOLUTION);
+        int maxGz = Math.round((center.z + worldHalfZ + BOUNDS_EPSILON) * RESOLUTION);
 
-                    float x = nx.x * sx + ny.x * sy + nz.x * sz + center.x;
-                    float y = nx.y * sx + ny.y * sy + nz.y * sz + center.y;
-                    float z = nx.z * sx + ny.z * sy + nz.z * sz + center.z;
+        // Local-space half-extents of a world grid cell (rows of m)
+        float localHalfX = CELL_HALF * (Math.abs(precomputed.m00) + Math.abs(precomputed.m01) + Math.abs(precomputed.m02)) + BOUNDS_EPSILON;
+        float localHalfY = CELL_HALF * (Math.abs(precomputed.m10) + Math.abs(precomputed.m11) + Math.abs(precomputed.m12)) + BOUNDS_EPSILON;
+        float localHalfZ = CELL_HALF * (Math.abs(precomputed.m20) + Math.abs(precomputed.m21) + Math.abs(precomputed.m22)) + BOUNDS_EPSILON;
 
-                    getElementsForPlacement(x, y, z).add(precomputed);
+        for (int gx = minGx; gx <= maxGx; gx++) {
+            float dx = gx / RESOLUTION - precomputed.originX;
+            for (int gy = minGy; gy <= maxGy; gy++) {
+                float dy = gy / RESOLUTION - precomputed.originY;
+                for (int gz = minGz; gz <= maxGz; gz++) {
+                    float dz = gz / RESOLUTION - precomputed.originZ;
+
+                    float localX = precomputed.m00 * dx + (precomputed.m01 * dy + precomputed.m02 * dz) + precomputed.originX;
+                    if (localX + localHalfX < precomputed.minX || localX - localHalfX > precomputed.maxX) continue;
+
+                    float localY = precomputed.m10 * dx + (precomputed.m11 * dy + precomputed.m12 * dz) + precomputed.originY;
+                    if (localY + localHalfY < precomputed.minY || localY - localHalfY > precomputed.maxY) continue;
+
+                    float localZ = precomputed.m20 * dx + (precomputed.m21 * dy + precomputed.m22 * dz) + precomputed.originZ;
+                    if (localZ + localHalfZ < precomputed.minZ || localZ - localHalfZ > precomputed.maxZ) continue;
+
+                    placementCache.computeIfAbsent(packKey(gx, gy, gz), ignored -> new ObjectOpenHashSet<>()).add(precomputed);
                 }
             }
         }
     }
 
-    private float is(float x, float y, float z) {
+    private float is(float x, float y, float z, FurnitureData.Element ignored) {
         PrecomputedElement[] elements = elementCache.get(getKey(x, y, z));
         if (elements == null) return 0.0f;
 
+        float opacity = 0.0f;
         for (PrecomputedElement p : elements) {
+            if (p.element == ignored) continue;
+
             float localX = x - p.originX;
             float localY = y - p.originY;
             float localZ = z - p.originZ;
@@ -178,34 +208,43 @@ public class AmbientOcclusion {
             if (!(transformedY > p.minY && transformedY < p.maxY)) continue;
 
             float transformedZ = p.m20 * localX + (p.m21 * localY + p.m22 * localZ) + p.originZ;
-            if (transformedZ > p.minZ && transformedZ < p.maxZ) return p.opacity;
+            if (transformedZ > p.minZ && transformedZ < p.maxZ) {
+                opacity = Math.max(opacity, p.opacity);
+                if (opacity >= 1.0f) return 1.0f;
+            }
         }
-        return 0.0f;
+        return opacity;
     }
 
-    Sampler createSampler(Vector3f normal) {
+    Sampler createSampler(FurnitureData.Element element, Direction direction, Quaternionf rotation) {
         prepare();
 
-        List<Vector3f> offsets = new ArrayList<>();
-        for (Vector3f offset : kernel) {
-            float dot = normal.x * offset.x + normal.y * offset.y + normal.z * offset.z;
-            if (dot <= 0) continue;
-            offsets.add(offset);
+        Vector3f[] base = FACE_KERNELS[direction.ordinal()];
+        Vector3f[] offsets;
+        if (rotation.x == 0.0f && rotation.y == 0.0f && rotation.z == 0.0f) {
+            offsets = base;
+        } else {
+            offsets = new Vector3f[base.length];
+            for (int i = 0; i < base.length; i++) {
+                offsets[i] = rotation.transform(new Vector3f(base[i]));
+            }
         }
-        return new Sampler(offsets.toArray(new Vector3f[0]));
+        return new Sampler(element, offsets);
     }
 
     final class Sampler {
+        private final FurnitureData.Element element;
         private final Vector3f[] offsets;
 
-        private Sampler(Vector3f[] offsets) {
+        private Sampler(FurnitureData.Element element, Vector3f[] offsets) {
+            this.element = element;
             this.offsets = offsets;
         }
 
         float sample(Vector3f pos) {
             float value = 0.0f;
             for (Vector3f offset : offsets) {
-                value += is(pos.x + offset.x, pos.y + offset.y, pos.z + offset.z);
+                value += is(pos.x + offset.x, pos.y + offset.y, pos.z + offset.z, element);
             }
             return value / offsets.length;
         }
