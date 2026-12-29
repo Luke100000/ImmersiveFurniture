@@ -9,6 +9,10 @@
 * Elements can now be rotated around all three axes
 * The editor shows the axis an element is rotated around or dragged along
 * The editor preview is now rendered in perspective
+* Fixed furniture identifiers leaking between worlds
+* Fixed ambient occlusion artifacts on rotated elements
+* Added camera panning in the editor
+* Preserved baked textures in the editor for elements with missing or unavailable materials
 
 # 0.5.0
 
