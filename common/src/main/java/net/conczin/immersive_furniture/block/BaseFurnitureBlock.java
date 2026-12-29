@@ -280,6 +280,12 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     }
 
     @Override
+    public boolean isPossibleToRespawnInThis(BlockState state) {
+        // Furniture is forced solid, which vanilla would otherwise reject as a respawn point
+        return true;
+    }
+
+    @Override
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         return List.of();
     }

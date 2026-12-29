@@ -15,6 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Map;
@@ -74,7 +75,8 @@ public class TransparencyManager {
     public static void prepare(FurnitureData data) {
         for (FurnitureData.Element element : data.elements) {
             if (element.type == FurnitureData.ElementType.ELEMENT) {
-                BlockState state = BuiltInRegistries.BLOCK.get(element.material.source).defaultBlockState();
+                if (FurnitureModelFactory.shouldReuseBakedTextures(element)) continue;
+                BlockState state = (element.material.source == null ? Blocks.AIR : BuiltInRegistries.BLOCK.get(element.material.source)).defaultBlockState();
                 RenderType renderType = ItemBlockRenderTypes.getChunkRenderType(state);
                 element.material.transparency = fromRenderType(renderType);
             }

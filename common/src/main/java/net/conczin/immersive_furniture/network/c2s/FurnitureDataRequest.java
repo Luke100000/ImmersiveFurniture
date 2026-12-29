@@ -28,7 +28,7 @@ public record FurnitureDataRequest(String hash) implements ImmersivePayload {
             if (data != null) {
                 Network.sendToPlayer(new FurnitureDataResponse(hash, data), sp);
             } else {
-                Common.logger.warn("Client requested missing furniture data for hash {}.", hash);
+                Common.logger.warn("Client requested missing furniture data for hash {}, expected in {}.", hash, FurnitureDataManager.worldRoot.resolve("hash"));
             }
         }
     }

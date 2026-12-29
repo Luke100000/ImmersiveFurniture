@@ -20,8 +20,9 @@ public final class Config extends JsonConfig {
     public int lowMemoryModeThreshold = 16;
 
     // Furniture data is somewhat large and not deduplicated by default.
-    // By only storing the hash and using a separate registry, this can be resolved.
-    // This speeds up networking, world saving, loading, and memory usage.
+    // Chunks therefore only store the hash, with the data kept in the world's immersive_furniture folder.
+    // Disable to keep chunks self-contained, e.g. to copy them between worlds.
+    // Structures and clients are handled automatically and not affected.
     public boolean saveAsHash = true;
 
     // Cost multiplier for furniture crafting costs.

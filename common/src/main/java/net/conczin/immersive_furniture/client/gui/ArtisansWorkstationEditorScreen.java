@@ -11,6 +11,7 @@ import net.conczin.immersive_furniture.client.gui.components.*;
 import net.conczin.immersive_furniture.client.gui.widgets.StateImageButton;
 import net.conczin.immersive_furniture.client.model.ClientModelUtils;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
+import net.conczin.immersive_furniture.client.model.MaterialRegistry;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
@@ -26,23 +27,27 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
+import org.joml.*;
 
+import java.lang.Math;
 import java.util.*;
 
 public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     public static final ResourceLocation TEXTURE_CHECKERPLANE = Common.locate("textures/gui/checkerplane.png");
     public static final int TOOLS_WIDTH = 100;
 
-    float camYaw = (float) (-Math.PI / 4 * 3);
+    private static final float MODEL_DEPTH = 1024.0f;
+    private static final float CAMERA_DISTANCE = 5.0f;
+
+    float camYaw = (float) Math.toRadians(-145.0);
     float camPitch = (float) (-Math.PI / 4);
     float camZoom = 100.0f;
+    final Vector3f camOffset = new Vector3f();
 
     public FurnitureData data;
     public List<FurnitureData.Element> selectedElements = new LinkedList<>();
     public HoverResult hoverResult;
+    private Matrix4f projection = new Matrix4f();
 
     final static int MAX_HISTORY_SIZE = 20;
     private String lastHistoryHash = "";
@@ -53,6 +58,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     DraggingContext draggingContext;
     boolean isRotatingView;
+    boolean isPanningView;
 
     int lastMouseX;
     int lastMouseY;
@@ -83,6 +89,24 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     public ArtisansWorkstationEditorScreen(FurnitureData data) {
         this.data = data;
+
+        for (FurnitureData.Element element : data.elements) {
+            if (!element.bakedTextures.isEmpty() && element.bakedTextures.getSize() == null) {
+                element.bakedTextures.setSize(element.getSize());
+            }
+        }
+
+        DynamicAtlas.SCRATCH.invalidateKnownFurniture();
+    }
+
+    public void clearBakedTextures(FurnitureData.Element element) {
+        if (!element.bakedTextures.isEmpty()) {
+            if (element.type == FurnitureData.ElementType.ELEMENT && !MaterialRegistry.INSTANCE.hasMaterial(element.material.source)) {
+                setError("gui.immersive_furniture.material_unavailable");
+            }
+            element.bakedTextures.clear();
+            DynamicAtlas.SCRATCH.invalidateKnownFurniture();
+        }
     }
 
     @Override
@@ -263,7 +287,18 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
             case SPRITES -> spritesComponent.render(graphics);
         }
 
-        renderError(graphics, height / 2);
+        renderError(graphics, topPos + windowHeight - 16);
+    }
+
+    @Override
+    protected void renderError(GuiGraphics graphics, int y) {
+        if (error == null) return;
+
+        graphics.drawCenteredString(font, error, getRightPaneCenterX(), y, 0xFF5555);
+
+        if (System.currentTimeMillis() - lastErrorTime > 5000) {
+            clearError();
+        }
     }
 
     public Vector3f quantVector(Vector3f normal, float offset, boolean quantize) {
@@ -282,6 +317,12 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         if (isRotatingView) {
             camYaw += (float) (dragX * 0.015f);
             camPitch -= (float) (dragY * 0.015f);
+            return true;
+        }
+
+        if (isPanningView) {
+            panCamera(dragX, dragY);
+            return true;
         }
 
         if (draggingContext != null) {
@@ -289,56 +330,47 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
             Vector3f local = quantVector(draggingContext.direction.step(), offset, false);
             Vector3f global = quantVector(draggingContext.getNormal(), offset, hasControlDown() && !draggingContext.resize);
 
-            Vector3f normal;
-            Vector3f normal2;
-            if (draggingContext.resize) {
-                if (hasShiftDown()) {
-                    // Offset into both directions
-                    normal = new Vector3f(local);
-                    normal2 = local.negate();
-                } else {
-                    // Offset one face, but move the object to negate the origin offset
-                    Vector3f o = new Vector3f(local).sub(global).mul(0.5f);
-                    normal = new Vector3f(local).sub(o);
-                    normal2 = new Vector3f(0.0f).sub(o);
-                }
-            } else {
-                // Offset the object by global axis
-                normal = global;
-                normal2 = global;
-            }
-
-            Vector3f fNormal = new Vector3f(normal);
-            Vector3f fNormal2 = new Vector3f(normal2);
-
-            // Rotate by actual axis
-            ModelUtils.rotate(fNormal, draggingContext.element.axis, -draggingContext.element.rotation);
-            ModelUtils.rotate(fNormal, draggingContext.element.axis, draggingContext.element.rotation);
-            ModelUtils.rotate(fNormal2, draggingContext.element.axis, -draggingContext.element.rotation);
-            ModelUtils.rotate(fNormal2, draggingContext.element.axis, draggingContext.element.rotation);
-
             for (FurnitureData.Element element : selectedElements) {
                 if (!draggingContext.originalFrom.containsKey(element)) continue;
 
                 Vector3f originalFrom = draggingContext.originalFrom.get(element);
                 Vector3f originalTo = draggingContext.originalTo.get(element);
 
-                if (draggingContext.direction == Direction.DOWN || draggingContext.direction == Direction.WEST || draggingContext.direction == Direction.NORTH) {
-                    element.from.x = Math.min(element.to.x, originalFrom.x + fNormal.x);
-                    element.from.y = Math.min(element.to.y, originalFrom.y + fNormal.y);
-                    element.from.z = Math.min(element.to.z, originalFrom.z + fNormal.z);
-
-                    element.to.x = Math.max(element.from.x, originalTo.x + fNormal2.x);
-                    element.to.y = Math.max(element.from.y, originalTo.y + fNormal2.y);
-                    element.to.z = Math.max(element.from.z, originalTo.z + fNormal2.z);
+                Vector3f normal;
+                Vector3f normal2;
+                if (!draggingContext.resize) {
+                    // Offset the object by global axis
+                    normal = global;
+                    normal2 = global;
+                } else if (hasShiftDown()) {
+                    // Offset into both directions
+                    normal = local;
+                    normal2 = local.negate(new Vector3f());
                 } else {
-                    element.to.x = Math.max(element.from.x, originalTo.x + fNormal.x);
-                    element.to.y = Math.max(element.from.y, originalTo.y + fNormal.y);
-                    element.to.z = Math.max(element.from.z, originalTo.z + fNormal.z);
+                    // Offset one face, but move the object to negate the origin offset, depending on its rotation
+                    float length = local.dot(draggingContext.direction.step());
+                    Vector3f shift = element.getGlobalDirectionNormal(draggingContext.direction).mul(-length).add(local);
+                    Vector3f o = quantVector(shift, 0.5f, true);
+                    normal = new Vector3f(local).sub(o);
+                    normal2 = o.negate();
+                }
 
-                    element.from.x = Math.min(element.to.x, originalFrom.x + fNormal2.x);
-                    element.from.y = Math.min(element.to.y, originalFrom.y + fNormal2.y);
-                    element.from.z = Math.min(element.to.z, originalFrom.z + fNormal2.z);
+                if (draggingContext.direction == Direction.DOWN || draggingContext.direction == Direction.WEST || draggingContext.direction == Direction.NORTH) {
+                    element.from.x = Math.min(element.to.x, originalFrom.x + normal.x);
+                    element.from.y = Math.min(element.to.y, originalFrom.y + normal.y);
+                    element.from.z = Math.min(element.to.z, originalFrom.z + normal.z);
+
+                    element.to.x = Math.max(element.from.x, originalTo.x + normal2.x);
+                    element.to.y = Math.max(element.from.y, originalTo.y + normal2.y);
+                    element.to.z = Math.max(element.from.z, originalTo.z + normal2.z);
+                } else {
+                    element.to.x = Math.max(element.from.x, originalTo.x + normal.x);
+                    element.to.y = Math.max(element.from.y, originalTo.y + normal.y);
+                    element.to.z = Math.max(element.from.z, originalTo.z + normal.z);
+
+                    element.from.x = Math.min(element.to.x, originalFrom.x + normal2.x);
+                    element.from.y = Math.min(element.to.y, originalFrom.y + normal2.y);
+                    element.from.z = Math.min(element.to.z, originalFrom.z + normal2.z);
                 }
 
                 element.sanityCheck();
@@ -376,11 +408,16 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 }
             }
 
-            draggingContext = new DraggingContext(hoverResult.element(), hoverResult.direction(), mouseX, mouseY, button == 1);
+            draggingContext = new DraggingContext(hoverResult.element(), hoverResult.direction(), hoverResult.point(), mouseX, mouseY, button == 1);
             isRotatingView = false;
+            isPanningView = false;
             init();
+        } else if (isOverRightWindow(mouseX, mouseY)) {
+            isPanningView = button == 1 || ((button == 0 || button == 2) && hasShiftDown());
+            isRotatingView = !isPanningView && (button == 0 || button == 2);
         } else {
-            isRotatingView = isOverRightWindow(mouseX, mouseY);
+            isRotatingView = false;
+            isPanningView = false;
         }
 
         lastMouseX = (int) mouseX;
@@ -394,11 +431,17 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         if (draggingContext != null) {
             draggingContext = null;
         }
+        isRotatingView = false;
+        isPanningView = false;
 
-        // Deselect element
-        if (!selectedElements.isEmpty() && hoverResult == null && lastMouseX == (int) mouseX && lastMouseY == (int) mouseY && isOverRightWindow(mouseX, mouseY)) {
-            selectedElements.clear();
-            init();
+        boolean stationaryClick = lastMouseX == (int) mouseX && lastMouseY == (int) mouseY && isOverRightWindow(mouseX, mouseY);
+        if (stationaryClick) {
+            if (button == 2) {
+                camOffset.zero();
+            } else if (button == 0 && !selectedElements.isEmpty() && hoverResult == null && !hasShiftDown()) {
+                selectedElements.clear();
+                init();
+            }
         }
 
         addHistory();
@@ -418,6 +461,14 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         float widthScale = (windowWidth - TOOLS_WIDTH) / 180.0f;
         float heightScale = windowHeight / 180.0f;
         return camZoom * Math.min(widthScale, heightScale);
+    }
+
+    private void panCamera(double dragX, double dragY) {
+        // Dragging the mouse moves the focal plane 1:1 on screen, converted back into model space
+        Vector3f pan = new Vector3f((float) -dragX, (float) -dragY, 0.0f).div(getPreviewZoom());
+        new Quaternionf().rotateX(camPitch).rotateY(camYaw).conjugate().transform(pan);
+        pan.y = -pan.y;
+        camOffset.add(pan);
     }
 
     @Override
@@ -467,6 +518,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                     selectedElement.material = new FurnitureData.Material(element.material);
                     selectedElement.color = element.color;
                     selectedElement.emission = element.emission;
+                    clearBakedTextures(selectedElement);
                 }
                 init();
             }
@@ -479,6 +531,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 CompoundTag oldData = history.removeFirst();
                 if (oldData != null) {
                     data = new FurnitureData(oldData);
+                    DynamicAtlas.SCRATCH.invalidateKnownFurniture();
                     selectedElements.clear();
                     init();
                 }
@@ -493,6 +546,10 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (currentPage == Page.MODEL && modelComponent.mouseScrolled(mouseX, mouseY, scrollY)) {
+            return true;
+        }
+
         if (hasShiftDown()) {
             elementShift += (mouseY > 0 ? 1 : -1);
         } else {
@@ -513,6 +570,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         private final FurnitureData.Element element;
         private Direction direction;
         private boolean autoDirectionLock;
+        private final Vector3f point;
         private final double x;
         private final double y;
         private final boolean resize;
@@ -522,9 +580,10 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
         private final boolean isFlat;
 
-        DraggingContext(FurnitureData.Element element, Direction direction, double x, double y, boolean resize) {
+        DraggingContext(FurnitureData.Element element, Direction direction, Vector3f point, double x, double y, boolean resize) {
             this.element = element;
             this.direction = direction;
+            this.point = point;
             this.x = x;
             this.y = y;
             this.resize = resize;
@@ -538,14 +597,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         }
 
         public float getOffset(double mouseX, double mouseY) {
-            // View space normal
-            Vector3f normal = getNormal();
-            Quaternionf q = new Quaternionf().rotateX(camPitch).rotateY(camYaw);
-            q.transform(normal.mul(1, -1, 1)).normalize();
-
-            Vector3f screenNormal = new Vector3f(normal.x, normal.y, 0.0f).normalize();
-            Vector3f drag = new Vector3f((float) (mouseX - x), (float) (mouseY - y), 0.0f);
-            float proj = drag.dot(screenNormal);
+            Vector2f drag = new Vector2f((float) (mouseX - x), (float) (mouseY - y));
 
             // Use the move axis rather than face for flat elements
             if ((isFlat || hasAltDown()) && drag.lengthSquared() > 2.0f) {
@@ -553,10 +605,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 float bestDot = 0.0f;
                 for (Direction value : Direction.values()) {
                     if (autoDirectionLock && value != direction && value != direction.getOpposite()) continue;
-                    Vector3f directionNormal = element.getGlobalDirectionNormal(value);
-                    q.transform(directionNormal.mul(1, -1, 1)).normalize();
-                    Vector3f directionScreenNormal = directionNormal.normalize();
-                    float dot = directionScreenNormal.dot(drag);
+                    float dot = Utils.screenStep(projection, point, element.getGlobalDirectionNormal(value)).dot(drag);
                     if (dot > bestDot) {
                         bestDirection = value;
                         bestDot = dot;
@@ -568,8 +617,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 autoDirectionLock = true;
             }
 
-            float viewDot = (float) Math.sqrt(1.0f - normal.z * normal.z);
-            return proj / getPreviewZoom() * 16.0f / viewDot;
+            return Utils.dragDistance(projection, point, getNormal(), drag, getPreviewZoom() * 0.1f) * 16.0f;
         }
 
         private Vector3f getNormal() {
@@ -577,18 +625,26 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         }
     }
 
-    public record HoverResult(FurnitureData.Element element, Direction direction, float depth) {
+    public record HoverResult(FurnitureData.Element element, Direction direction, float depth, Vector3f point) {
     }
 
     protected void drawModel(GuiGraphics graphics, FurnitureData data, int x, int y, float size, float yaw, float pitch, int mouseX, int mouseY) {
         graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 1024.0);
+        graphics.pose().translate(x, y, MODEL_DEPTH);
         graphics.pose().last().pose().mul(new Matrix4f().scaling(size));
         graphics.pose().mulPose(new Quaternionf().rotateX(pitch).rotateY(yaw));
-        graphics.pose().translate(-data.size.x / 2.0f, data.size.y / 2.0f, -data.size.z / 2.0f);
         graphics.pose().last().pose().mul(new Matrix4f().scaling(1, -1, 1));
+        graphics.pose().translate(-data.size.x / 2.0f - camOffset.x, -data.size.y / 2.0f - camOffset.y, -data.size.z / 2.0f - camOffset.z);
 
         Lighting.setupForEntityInInventory(Axis.XP.rotationDegrees(180));
+
+        // Goes on the model view stack, the GUI pose would lose the perspective
+        Matrix4f perspective = Utils.perspective(x, y, MODEL_DEPTH, size * CAMERA_DISTANCE);
+        graphics.flush();
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.mulPoseMatrix(perspective);
+        RenderSystem.applyModelViewMatrix();
 
         // Render the model
         renderModel(graphics, data, yaw, pitch, true);
@@ -606,7 +662,11 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         }
         graphics.pose().popPose();
 
-        Matrix4f pose = graphics.pose().last().pose();
+        graphics.flush();
+        modelView.popPose();
+        RenderSystem.applyModelViewMatrix();
+
+        projection = perspective.mul(graphics.pose().last().pose(), new Matrix4f());
 
         graphics.pose().popPose();
 
@@ -615,12 +675,15 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
         // Raycast against each element
         for (FurnitureData.Element element : data.elements) {
-            if (!element.isMasked(currentState)) continue;
-            Utils.Ray ray = Utils.inverseTransformRay(mouseX, mouseY, pose, element);
+            if (!element.isMasked(currentState) || !isInFront(ModelUtils.getCorners(element))) continue;
+            Utils.Ray ray = Utils.inverseTransformRay(mouseX, mouseY, MODEL_DEPTH, projection, element);
 
             Utils.RaycastResult raycastResult = Utils.raycast(ray, element);
             if (raycastResult != null) {
-                results.add(new HoverResult(element, raycastResult.face(), raycastResult.distance()));
+                // The hit is in the unrotated space of the element
+                Vector3f point = new Vector3f(raycastResult.intersection()).mul(16.0f);
+                ModelUtils.applyElementRotation(point, element.getRotation());
+                results.add(new HoverResult(element, raycastResult.face(), raycastResult.distance(), point.div(16.0f)));
             }
         }
 
@@ -643,22 +706,75 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
             // Highlight the hovered element
             float selectionWidth = selectedElements.contains(hoverResult.element()) ? 1.25f : 1.0f;
-            drawSelection(graphics, hoverResult.element(), pose, selectionWidth, false);
+            drawSelection(graphics, hoverResult.element(), projection, selectionWidth, false);
         }
 
         graphics.flush();
 
         // Highlight the selected element
         for (FurnitureData.Element selectedElement : selectedElements) {
-            drawSelection(graphics, selectedElement, pose, 0.6f, true);
+            drawSelection(graphics, selectedElement, projection, 0.6f, true);
         }
 
         // Highlight all non-solid elements
         for (FurnitureData.Element element : data.elements) {
             if (element.isMasked(currentState) && element.type != FurnitureData.ElementType.ELEMENT && element.type != FurnitureData.ElementType.SPRITE) {
-                drawSelection(graphics, element, pose, 0.4f, true);
+                drawSelection(graphics, element, projection, 0.4f, true);
             }
         }
+
+        drawActiveAxis(graphics);
+
+        // Draw the remaining outlines now
+        graphics.flush();
+    }
+
+    // Anything behind the camera would show up mirrored
+    private boolean isInFront(Vector3f... positions) {
+        for (Vector3f position : positions) {
+            Vector4f projected = projection.transform(new Vector4f(new Vector3f(position).div(16.0f), 1.0f));
+            if (projected.w < 0.1f) return false;
+        }
+        return true;
+    }
+
+    // The drag axis while dragging, otherwise a fainter rotation axis
+    private void drawActiveAxis(GuiGraphics graphics) {
+        if (draggingContext != null) {
+            drawAxis(graphics, List.of(draggingContext.element), draggingContext.getNormal(), 1.0f);
+        } else if (currentPage == Page.MODEL && !selectedElements.isEmpty()) {
+            FurnitureData.Element first = selectedElements.get(0);
+            // Groups turn around a global axis, a single element around its own tilted one
+            Vector3f direction = selectedElements.size() > 1
+                    ? new Vector3f().setComponent(first.axis.ordinal(), 1.0f)
+                    : ModelUtils.getRotationAxis(first.rotation, first.axis);
+            drawAxis(graphics, selectedElements, direction, 0.5f);
+        }
+    }
+
+    private void drawAxis(GuiGraphics graphics, List<FurnitureData.Element> elements, Vector3f direction, float alpha) {
+        Vector3f center = new Vector3f();
+        elements.forEach(e -> center.add(e.getCenter()));
+        center.div(elements.size());
+
+        // Long enough to stick out of all elements
+        float radius = 0.0f;
+        for (FurnitureData.Element element : elements) {
+            radius = Math.max(radius, center.distance(element.getCenter()) + element.from.distance(element.to) / 2.0f);
+        }
+        Vector3f half = new Vector3f(direction).mul(radius + 4.0f);
+
+        Vector3f from = new Vector3f(center).sub(half);
+        Vector3f to = new Vector3f(center).add(half);
+
+        // Flush the outlines first, so only the axis draws through the model
+        graphics.bufferSource().endBatch();
+        if (isInFront(from, to)) {
+            Vector3f start = projection.transformProject(from.div(16.0f));
+            Vector3f end = projection.transformProject(to.div(16.0f));
+            line(graphics, start.x, start.y, start.z, end.x, end.y, end.z, 0.75f, true, 0.37f, 0.54f, 0.85f, alpha);
+        }
+        graphics.flush();
     }
 
     void checkerPlane(GuiGraphics graphics, float w, float h) {
@@ -679,6 +795,8 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     }
 
     void drawSelection(GuiGraphics graphics, FurnitureData.Element element, Matrix4f pose, float width, boolean overlay) {
+        if (!isInFront(ModelUtils.getCorners(element))) return;
+
         float[] fs = ClientModelUtils.getShapeData(element);
         for (Direction facing : Direction.values()) {
             Vector3f[] vertices = ClientModelUtils.getVertices(element, facing, fs, pose);
@@ -699,6 +817,11 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     public void addHistory() {
         String hash = data.getHash();
         if (!lastHistoryHash.equals(hash)) {
+            for (FurnitureData.Element element : data.elements) {
+                if (element.type == FurnitureData.ElementType.ELEMENT && !element.bakedTextures.matchesSize(element.getSize())) {
+                    clearBakedTextures(element);
+                }
+            }
             lastHistoryHash = hash;
             if (history.size() >= MAX_HISTORY_SIZE) {
                 history.removeLast();

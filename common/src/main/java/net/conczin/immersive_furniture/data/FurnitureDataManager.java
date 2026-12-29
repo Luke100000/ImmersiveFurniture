@@ -3,6 +3,7 @@ package net.conczin.immersive_furniture.data;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.data.api.API;
 import net.conczin.immersive_furniture.data.api.responses.ContentResponse;
+import net.conczin.immersive_furniture.data.api.responses.ErrorResponse;
 import net.conczin.immersive_furniture.data.api.responses.Response;
 import net.conczin.immersive_furniture.network.Network;
 import net.conczin.immersive_furniture.network.c2s.FurnitureDataRequest;
@@ -38,11 +39,13 @@ public class FurnitureDataManager {
     public static void setWorldRoot(Path worldPath) {
         worldRoot = worldPath.resolve("immersive_furniture").normalize();
         alreadySaved.clear();
+        FurnitureRegistry.INSTANCE.clear();
     }
 
     public static void setWorldRoot() {
         worldRoot = gameRoot;
         alreadySaved.clear();
+        FurnitureRegistry.INSTANCE.clear();
     }
 
     private static File getFile(ResourceLocation id) {
@@ -193,6 +196,7 @@ public class FurnitureDataManager {
 
                 // Download assets when versions mismatch
                 CompletableFuture.runAsync(() -> {
+                    boolean gone = false;
                     try {
                         Response response = request(API.HttpMethod.GET, ContentResponse.class, "v3/content/furniture/" + contentid, params);
                         if (response instanceof ContentResponse contentResponse) {
@@ -201,11 +205,17 @@ public class FurnitureDataManager {
                             data.contentid = contentid;
                             data.author = contentResponse.content().username();
                             save(data, id);
+                        } else if (response instanceof ErrorResponse error && error.code() == 404) {
+                            // Deleted content is expected, keep the request marked to not ask again until the next world load.
+                            gone = true;
+                            Common.logger.info("Furniture {} no longer exists in the library", id);
                         }
                     } catch (Exception e) {
                         Common.logger.error("Failed to load furniture: {}", id, e);
                     } finally {
-                        if (DATA.containsKey(id)) {
+                        if (gone) {
+                            // Keep the request marked
+                        } else if (DATA.containsKey(id)) {
                             REQUESTED_DATA.remove(id, request);
                         } else {
                             // Delay retries without letting an old download clear a newer request.

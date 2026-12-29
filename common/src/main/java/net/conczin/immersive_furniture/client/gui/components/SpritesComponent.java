@@ -63,7 +63,7 @@ public class SpritesComponent extends ListComponent {
     private static boolean isSquare(SpriteContents spriteContents) {
         int width = spriteContents.width();
         int height = spriteContents.height();
-        return width == height && Math.pow((int) Math.sqrt(width), 2) == width;
+        return width == height && Integer.bitCount(width) == 1;
     }
 
     @Override

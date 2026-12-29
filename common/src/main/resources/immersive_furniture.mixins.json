@@ -7,9 +7,9 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "mixins": ["ItemStackMixin", "LivingEntityMixin"],
+  "mixins": ["ItemStackMixin", "LevelChunkMixin", "LivingEntityMixin"],
   "client": [
-    "client.BlockModelShaperMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin",
+    "client.BlockElementRotationMixin", "client.BlockModelShaperMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin", "client.FaceBakeryMixin",
     "client.ItemModelShaperMixin", "client.ItemRendererMixin", "client.LevelRendererMixin",
     "client.LivingEntityRendererMixin", "client.MinecraftMixin", "client.MultiPlayerGameModeMixin",
     "client.SableFurnitureOutlineMixin",

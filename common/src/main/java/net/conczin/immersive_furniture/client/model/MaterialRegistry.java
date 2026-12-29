@@ -18,6 +18,14 @@ public class MaterialRegistry {
         materials = null;
     }
 
+    public MaterialSource getMaterial(ResourceLocation location) {
+        return location == null ? null : getMaterials().get(location);
+    }
+
+    public boolean hasMaterial(ResourceLocation location) {
+        return getMaterial(location) != null;
+    }
+
     public Map<ResourceLocation, MaterialSource> getMaterials() {
         Map<ResourceLocation, MaterialSource> current = materials;
         if (current == null) {

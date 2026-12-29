@@ -1,3 +1,19 @@
+# 0.6.0
+
+* Seats and beds now cost a bit more
+* Better handling of 404 furniture
+* Fixed 32px and 128px texture pack getting rejected
+* Fixed beds not working as respawn points
+* Mods exporting furniture as block now tend to work more reliably
+* Fixed emissive faces on block edges not glowing
+* Elements can now be rotated around all three axes
+* The editor shows the axis an element is rotated around or dragged along
+* The editor preview is now rendered in perspective
+* Fixed furniture identifiers leaking between worlds
+* Fixed ambient occlusion artifacts on rotated elements
+* Added camera panning in the editor
+* Preserved baked textures in the editor for elements with missing or unavailable materials
+
 # 0.5.0
 
 * Added the mallet to quickly move furniture one pixel around
@@ -184,14 +200,3 @@
 # 0.0.1
 
 Initial release
-
-# TODO
-
-* Blockbench/JSON block and item model import
-* Datapack support
-* On flat elements (sprites mostly) the direction is picked oddly
-
-## Backend
-
-* Non latin search not searching
-* Filter likes button and config

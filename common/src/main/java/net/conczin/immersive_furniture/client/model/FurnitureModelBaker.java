@@ -7,11 +7,14 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.*;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -84,7 +87,11 @@ public class FurnitureModelBaker {
         );
 
         // Copy color and emission from elements
-        for (BakedQuad quad : bake.getQuads(null, null, random)) {
+        List<BakedQuad> quads = new ArrayList<>(bake.getQuads(null, null, random));
+        for (Direction direction : Direction.values()) {
+            quads.addAll(bake.getQuads(null, direction, random));
+        }
+        for (BakedQuad quad : quads) {
             int[] vertices = quad.getVertices();
             for (int i = 0; i < vertices.length; i += 8) {
                 FurnitureData.Element element = model.getElement(quad.getTintIndex());
@@ -221,12 +228,13 @@ public class FurnitureModelBaker {
                 return cachedBakedModelSet.get(yRot, state);
             } else {
                 float previousUsage = atlas.getUsage();
+                int generation = atlas.getCacheGeneration();
                 CompositeBlockModel model = FurnitureModelFactory.getModel(data, atlas);
                 atlas.uploadIfDirty();
 
-                // Only cache if the hash is still the same
+                // Only cache if neither the model nor the atlas cache changed mid-bake
                 CachedBakedModelSet modelSet = new CachedBakedModelSet(atlas, model);
-                if (hash.equals(data.computeHash())) {
+                if (generation == atlas.getCacheGeneration() && hash.equals(data.computeHash())) {
                     atlas.knownFurniture.put(hash, modelSet);
                 }
 

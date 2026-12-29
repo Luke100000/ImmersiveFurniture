@@ -15,6 +15,7 @@ import net.minecraft.server.packs.resources.ResourceMetadata;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class DynamicAtlas extends DynamicTexture {
     public static final DynamicAtlas BAKED = new DynamicAtlas(Client.getBakedAtlasSize(), "baked");
@@ -33,6 +34,7 @@ public class DynamicAtlas extends DynamicTexture {
 
     public Map<String, FurnitureModelBaker.CachedBakedModelSet> knownFurniture = new ConcurrentHashMap<>();
     public Set<String> asyncRequestedFurniture = new ConcurrentSkipListSet<>();
+    private final AtomicInteger cacheGeneration = new AtomicInteger();
 
     public final TextureAtlasSpriteAccessor sprite;
     private boolean dirty = false;
@@ -119,13 +121,22 @@ public class DynamicAtlas extends DynamicTexture {
         return best;
     }
 
+    public void invalidateKnownFurniture() {
+        cacheGeneration.incrementAndGet();
+        knownFurniture.clear();
+    }
+
+    public int getCacheGeneration() {
+        return cacheGeneration.get();
+    }
+
     public void clear() {
         try (var ignored = bakeLock.acquire()) {
             quads.clear();
             quads.add(new Quad(0, 0, size, size));
             allocated = 0;
             full = false;
-            knownFurniture.clear();
+            invalidateKnownFurniture();
             asyncRequestedFurniture.clear();
         }
     }

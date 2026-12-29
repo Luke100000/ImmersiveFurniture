@@ -77,7 +77,7 @@ public record MaterialSource(
             TextureAtlasSprite sprite = quads.get(0).getSprite();
             int width = sprite.contents().width();
             int height = sprite.contents().height();
-            if (width != height || Math.pow((int) Math.sqrt(width), 2) != width) return null;
+            if (width != height || Integer.bitCount(width) != 1) return null;
 
             int rotation = getRotation(quads);
 
@@ -154,10 +154,8 @@ public record MaterialSource(
         }
 
         // Fetch texture data
-        MaterialSource source = MaterialRegistry.INSTANCE.getMaterials().getOrDefault(
-                material.source,
-                MaterialSource.DEFAULT
-        );
+        MaterialSource source = MaterialRegistry.INSTANCE.getMaterial(material.source);
+        if (source == null) source = MaterialSource.DEFAULT;
         RotatedMaterial rotatedMaterial = source.getMaterial(rotatedDirection);
         TextureAtlasSprite sprite = rotatedMaterial.sprite();
         NativeImage texture = getImage(sprite);

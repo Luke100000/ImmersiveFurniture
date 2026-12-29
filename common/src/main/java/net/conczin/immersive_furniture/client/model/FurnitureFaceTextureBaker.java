@@ -3,7 +3,6 @@ package net.conczin.immersive_furniture.client.model;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.conczin.immersive_furniture.client.Utils;
 import net.conczin.immersive_furniture.config.Config;
-import net.conczin.immersive_furniture.data.ElementRotation;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.conczin.immersive_furniture.data.TransparencyType;
@@ -11,9 +10,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.BlockElementFace;
 import net.minecraft.client.renderer.block.model.BlockFaceUV;
 import net.minecraft.core.Direction;
+import org.joml.Quaternionf;
 import org.joml.Vector2i;
 import org.joml.Vector3f;
-import org.joml.Vector3i;
 
 import java.util.HashMap;
 import java.util.List;
@@ -29,7 +28,7 @@ final class FurnitureFaceTextureBaker {
     FurnitureFaceTextureBaker(DynamicAtlas atlas, boolean inEditor, boolean storeTextures, List<FurnitureData.Element> elements) {
         this.atlas = atlas;
         this.inEditor = inEditor;
-        this.storeTextures = inEditor || storeTextures;
+        this.storeTextures = storeTextures;
         this.elements = elements;
     }
 
@@ -83,17 +82,16 @@ final class FurnitureFaceTextureBaker {
         NativeImage pixels = atlas.getPixels();
         assert pixels != null;
 
-        int[] baked = inEditor ? null : element.bakedTextures.get(direction, state);
+        boolean reuseBaked = !inEditor || FurnitureModelFactory.shouldReuseBakedTextures(element);
+        int[] baked = reuseBaked ? element.bakedTextures.get(direction, state) : null;
         boolean useBaked = baked != null && baked.length == dimensions.x * dimensions.y;
         if (!useBaked) baked = new int[dimensions.x * dimensions.y];
 
         boolean useAmbientOcclusion = !useBaked && element.emission != 15;
-        ElementRotation rotation = element.getRotation();
-        Vector3f normal = useAmbientOcclusion ? ModelUtils.getElementRotation(rotation).transform(direction.step()) : null;
-        AmbientOcclusion.Sampler aoSampler = useAmbientOcclusion ? getAmbientOcclusion(state).createSampler(normal) : null;
+        Quaternionf rotation = useAmbientOcclusion ? ModelUtils.getElementRotation(element.getRotation()) : null;
+        AmbientOcclusion.Sampler aoSampler = useAmbientOcclusion ? getAmbientOcclusion(state).createSampler(element, direction, rotation) : null;
         Vector3f center = useBaked ? null : element.getCenter();
         Vector3f position = useAmbientOcclusion ? new Vector3f() : null;
-        Vector3i integerPosition = useAmbientOcclusion ? new Vector3i() : null;
         FurnitureData.LightMaterialEffect lightEffect = element.material.lightEffect;
 
         for (int x = 0; x < dimensions.x; x++) {
@@ -102,7 +100,7 @@ final class FurnitureFaceTextureBaker {
                 int color = useBaked
                         ? baked[index]
                         : shadePixel(element, direction, dimensions, x, y, rotation, center, lightEffect,
-                        aoSampler, position, integerPosition);
+                        aoSampler, position);
                 baked[index] = color;
                 pixels.setPixelRGBA(quad.x() + x, quad.y() + y, color);
             }
@@ -110,7 +108,10 @@ final class FurnitureFaceTextureBaker {
 
         padTexture(pixels, dimensions, quad);
         atlas.setDirty();
-        if (storeTextures && !useBaked) element.bakedTextures.put(direction, state, baked);
+        if (storeTextures && !useBaked) {
+            element.bakedTextures.put(direction, state, baked);
+            element.bakedTextures.setSize(element.getSize());
+        }
     }
 
     private int shadePixel(
@@ -119,12 +120,11 @@ final class FurnitureFaceTextureBaker {
             Vector2i dimensions,
             int x,
             int y,
-            ElementRotation rotation,
+            Quaternionf rotation,
             Vector3f center,
             FurnitureData.LightMaterialEffect effect,
             AmbientOcclusion.Sampler aoSampler,
-            Vector3f position,
-            Vector3i integerPosition
+            Vector3f position
     ) {
         int sourceColor = MaterialSource.fromCube(element.material, direction, center, x, y, dimensions.x, dimensions.y);
         int r = sourceColor >> 16 & 0xFF;
@@ -150,8 +150,10 @@ final class FurnitureFaceTextureBaker {
         light += effect.brightness / 100.0f;
 
         if (aoSampler != null) {
-            position.set(ModelUtils.to3D(element, direction, x, y, integerPosition));
-            ModelUtils.applyElementRotation(position, rotation);
+            ModelUtils.to3D(element, direction, x, y, position);
+            position.sub(center);
+            rotation.transform(position);
+            position.add(center);
             float ambientLight = Math.min(1.0f, Math.max(0.0f, 1.0f - aoSampler.sample(position) * 1.5f));
             float emission = element.emission / 15.0f;
             light *= ambientLight * (1.0f - emission) + emission;

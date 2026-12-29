@@ -32,7 +32,7 @@ public class ClientModelUtils {
         }
 
         if (transform != null) {
-            transform.transformPosition(vec);
+            transform.transformProject(vec);
         }
 
         return vec;
@@ -48,11 +48,16 @@ public class ClientModelUtils {
     }
 
     public static BlockElementRotation toBlockElementRotation(ElementRotation rotation) {
-        return new BlockElementRotation(
+        ModelUtils.AxisAngle singleAxis = ModelUtils.toSingleAxis(rotation.angles(), Direction.Axis.Y);
+        BlockElementRotation result = new BlockElementRotation(
                 rotation.origin(),
-                rotation.axis(),
-                rotation.angle(),
+                singleAxis.axis(),
+                singleAxis.angle(),
                 rotation.rescale()
         );
+        if (ModelUtils.isMultiAxis(rotation.angles())) {
+            ((MultiAxisRotation) (Object) result).immersiveFurniture$setRotation(ModelUtils.getElementRotation(rotation));
+        }
+        return result;
     }
 }
