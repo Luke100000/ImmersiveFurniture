@@ -40,6 +40,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     float camYaw = (float) Math.toRadians(-145.0);
     float camPitch = (float) (-Math.PI / 4);
     float camZoom = 100.0f;
+    final Vector3f camOffset = new Vector3f();
 
     public FurnitureData data;
     public List<FurnitureData.Element> selectedElements = new LinkedList<>();
@@ -55,6 +56,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     DraggingContext draggingContext;
     boolean isRotatingView;
+    boolean isPanningView;
 
     int lastMouseX;
     int lastMouseY;
@@ -284,6 +286,12 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         if (isRotatingView) {
             camYaw += (float) (dragX * 0.015f);
             camPitch -= (float) (dragY * 0.015f);
+            return true;
+        }
+
+        if (isPanningView) {
+            panCamera(dragX, dragY);
+            return true;
         }
 
         if (draggingContext != null) {
@@ -371,9 +379,14 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
             draggingContext = new DraggingContext(hoverResult.element(), hoverResult.direction(), hoverResult.point(), mouseX, mouseY, button == 1);
             isRotatingView = false;
+            isPanningView = false;
             init();
+        } else if (isOverRightWindow(mouseX, mouseY)) {
+            isPanningView = button == 1 || ((button == 0 || button == 2) && hasShiftDown());
+            isRotatingView = !isPanningView && (button == 0 || button == 2);
         } else {
-            isRotatingView = isOverRightWindow(mouseX, mouseY);
+            isRotatingView = false;
+            isPanningView = false;
         }
 
         lastMouseX = (int) mouseX;
@@ -387,11 +400,17 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         if (draggingContext != null) {
             draggingContext = null;
         }
+        isRotatingView = false;
+        isPanningView = false;
 
-        // Deselect element
-        if (!selectedElements.isEmpty() && hoverResult == null && lastMouseX == (int) mouseX && lastMouseY == (int) mouseY && isOverRightWindow(mouseX, mouseY)) {
-            selectedElements.clear();
-            init();
+        boolean stationaryClick = lastMouseX == (int) mouseX && lastMouseY == (int) mouseY && isOverRightWindow(mouseX, mouseY);
+        if (stationaryClick) {
+            if (button == 2) {
+                camOffset.zero();
+            } else if (button == 0 && !selectedElements.isEmpty() && hoverResult == null && !hasShiftDown()) {
+                selectedElements.clear();
+                init();
+            }
         }
 
         addHistory();
@@ -411,6 +430,14 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         float widthScale = (windowWidth - TOOLS_WIDTH) / 180.0f;
         float heightScale = windowHeight / 180.0f;
         return camZoom * Math.min(widthScale, heightScale);
+    }
+
+    private void panCamera(double dragX, double dragY) {
+        // Dragging the mouse moves the focal plane 1:1 on screen, converted back into model space
+        Vector3f pan = new Vector3f((float) -dragX, (float) -dragY, 0.0f).div(getPreviewZoom());
+        new Quaternionf().rotateX(camPitch).rotateY(camYaw).conjugate().transform(pan);
+        pan.y = -pan.y;
+        camOffset.add(pan);
     }
 
     @Override
@@ -573,8 +600,8 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         graphics.pose().translate(x, y, MODEL_DEPTH);
         graphics.pose().mulPoseMatrix(new Matrix4f().scaling(size));
         graphics.pose().mulPose(new Quaternionf().rotateX(pitch).rotateY(yaw));
-        graphics.pose().translate(-data.size.x / 2.0f, data.size.y / 2.0f, -data.size.z / 2.0f);
         graphics.pose().mulPoseMatrix(new Matrix4f().scaling(1, -1, 1));
+        graphics.pose().translate(-data.size.x / 2.0f - camOffset.x, -data.size.y / 2.0f - camOffset.y, -data.size.z / 2.0f - camOffset.z);
 
         Lighting.setupLevel(new Matrix4f().rotateX(pitch).rotateY(yaw));
 
