@@ -56,6 +56,7 @@ public class MaterialsComponent extends ListComponent {
 
             // Mark as favorite
             favoriteButton = addToggleButton(leftPos + 100 - 6 - 16, topPos + 22, 16, 128, 192, "gui.immersive_furniture.favorite", () -> {
+                if (element.material.source == null) return;
                 String location = element.material.source.toString();
                 if (Config.getInstance().favorites.contains(location)) {
                     Config.getInstance().favorites.remove(location);
@@ -67,7 +68,7 @@ public class MaterialsComponent extends ListComponent {
                 Config.getInstance().save();
                 screen.init();
             });
-            favoriteButton.setEnabled(!Config.getInstance().favorites.contains(element.material.source.toString()));
+            favoriteButton.setEnabled(element.material.source == null || !Config.getInstance().favorites.contains(element.material.source.toString()));
         }
 
         // Material buttons

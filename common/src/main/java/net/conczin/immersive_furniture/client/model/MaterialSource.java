@@ -154,10 +154,8 @@ public record MaterialSource(
         }
 
         // Fetch texture data
-        MaterialSource source = MaterialRegistry.INSTANCE.getMaterials().getOrDefault(
-                material.source,
-                MaterialSource.DEFAULT
-        );
+        MaterialSource source = MaterialRegistry.INSTANCE.getMaterial(material.source);
+        if (source == null) source = MaterialSource.DEFAULT;
         RotatedMaterial rotatedMaterial = source.getMaterial(rotatedDirection);
         TextureAtlasSprite sprite = rotatedMaterial.sprite();
         NativeImage texture = getImage(sprite);

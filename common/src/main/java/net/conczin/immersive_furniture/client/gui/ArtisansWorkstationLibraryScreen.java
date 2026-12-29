@@ -959,7 +959,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             if (data.inventorySize > 0) tags.add("has_inventory");
             if (data.lightLevel > 0) tags.add("is_light_source");
             tags.addAll(data.elements.stream()
-                    .filter(e -> e.type == FurnitureData.ElementType.ELEMENT)
+                    .filter(e -> e.type == FurnitureData.ElementType.ELEMENT && e.material.source != null && !e.material.source.getPath().isEmpty())
                     .map(e -> e.material.source.getPath())
                     .distinct().toList());
 

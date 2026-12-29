@@ -785,6 +785,9 @@ public class FurnitureData {
                     tag.getCompound("BakedTexture"),
                     tag.getCompound("BakedTextures")
             );
+            if (!tag.getCompound("Material").contains("Source") && !this.bakedTextures.isEmpty()) {
+                this.material.source = null;
+            }
         }
 
         public Element(Element element) {
@@ -1023,6 +1026,10 @@ public class FurnitureData {
             textures.clear();
         }
 
+        public boolean isEmpty() {
+            return textures.isEmpty();
+        }
+
         public int[] get(Direction direction, int state) {
             Map<Integer, int[]> states = textures.get(direction);
             return states == null ? null : states.getOrDefault(state, states.get(0));
@@ -1061,7 +1068,10 @@ public class FurnitureData {
         }
 
         public Material(CompoundTag tag) {
-            source = NBTHelper.getResourceLocation(tag, "Source", source);
+            if (tag.contains("Source")) {
+                String sourceString = tag.getString("Source");
+                source = sourceString.isEmpty() ? null : ResourceLocation.tryParse(sourceString);
+            }
             margin = NBTHelper.getInt(tag, "Margin", margin);
             wrap = NBTHelper.getEnum(tag, WrapMode.class, "Wrap", wrap);
             axis = NBTHelper.getEnum(tag, MaterialAxis.class, "Axis", axis);
@@ -1080,7 +1090,7 @@ public class FurnitureData {
 
         public CompoundTag toTag() {
             CompoundTag tag = new CompoundTag();
-            tag.putString("Source", source.toString());
+            tag.putString("Source", source == null ? "" : source.toString());
             tag.putInt("Margin", margin);
             tag.putString("Wrap", wrap.name());
             tag.putString("Axis", axis.name());
