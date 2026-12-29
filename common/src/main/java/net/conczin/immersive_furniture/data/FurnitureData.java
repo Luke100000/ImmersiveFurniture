@@ -993,6 +993,7 @@ public class FurnitureData {
             for (String key : secondary.getAllKeys()) {
                 String[] split = key.split(":");
                 Direction direction = Direction.CODEC.byName(split[0]);
+                if (direction == null) continue;
                 int state = split.length == 1 ? 0 : Integer.parseInt(split[1]);
                 put(direction, state, secondary.getIntArray(key));
             }
@@ -1028,7 +1029,7 @@ public class FurnitureData {
         }
 
         public void put(Direction direction, int state, int[] baked) {
-            Map<Integer, int[]> states = textures.computeIfAbsent(direction, k -> new HashMap<>());
+            Map<Integer, int[]> states = textures.computeIfAbsent(direction, k -> new ConcurrentHashMap<>());
             if (state == 0 || !states.containsKey(0) || !Arrays.equals(states.get(0), baked)) {
                 states.put(state, baked);
             }
