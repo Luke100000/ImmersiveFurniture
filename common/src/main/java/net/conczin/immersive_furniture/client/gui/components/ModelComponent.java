@@ -568,7 +568,7 @@ public class ModelComponent extends ScreenComponent {
 
         float value = element.rotation.get(element.axis.ordinal());
         angle.setValue(value == (int) value ? Integer.toString((int) value) : Float.toString(value));
-        angle.moveCursorToStart();
+        angle.moveCursorToStart(false);
     }
 
     private EditBox addNewFloatBox(int x, int y, int width) {

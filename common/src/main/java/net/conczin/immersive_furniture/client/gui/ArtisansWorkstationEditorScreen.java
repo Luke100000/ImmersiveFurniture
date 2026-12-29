@@ -641,9 +641,9 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         // Goes on the model view stack, the GUI pose would lose the perspective
         Matrix4f perspective = Utils.perspective(x, y, MODEL_DEPTH, size * CAMERA_DISTANCE);
         graphics.flush();
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
-        modelView.mulPoseMatrix(perspective);
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.mul(perspective);
         RenderSystem.applyModelViewMatrix();
 
         // Render the model
@@ -663,7 +663,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         graphics.pose().popPose();
 
         graphics.flush();
-        modelView.popPose();
+        modelView.popMatrix();
         RenderSystem.applyModelViewMatrix();
 
         projection = perspective.mul(graphics.pose().last().pose(), new Matrix4f());
