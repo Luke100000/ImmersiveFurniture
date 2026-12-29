@@ -327,6 +327,10 @@ public abstract class ArtisansWorkstationScreen extends Screen {
         return objectToParticleEngine.computeIfAbsent(data, d -> new PreviewParticleEngine());
     }
 
+    public boolean hasError() {
+        return error != null;
+    }
+
     public void clearError() {
         this.error = null;
     }

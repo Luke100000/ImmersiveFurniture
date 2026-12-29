@@ -161,6 +161,7 @@ public class SettingsComponent extends ScreenComponent {
     }
 
     public void render(GuiGraphics graphics) {
+        if (screen.hasError()) return;
         String missingRequirement = getMissingRequirement();
         if (missingRequirement != null) {
             graphics.drawCenteredString(

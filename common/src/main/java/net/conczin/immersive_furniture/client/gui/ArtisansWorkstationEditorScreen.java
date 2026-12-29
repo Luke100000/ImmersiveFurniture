@@ -10,6 +10,7 @@ import net.conczin.immersive_furniture.client.gui.components.*;
 import net.conczin.immersive_furniture.client.gui.widgets.StateImageButton;
 import net.conczin.immersive_furniture.client.model.ClientModelUtils;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
+import net.conczin.immersive_furniture.client.model.MaterialRegistry;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
@@ -99,6 +100,9 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     public void clearBakedTextures(FurnitureData.Element element) {
         if (!element.bakedTextures.isEmpty()) {
+            if (element.type == FurnitureData.ElementType.ELEMENT && !MaterialRegistry.INSTANCE.hasMaterial(element.material.source)) {
+                setError("gui.immersive_furniture.material_unavailable");
+            }
             element.bakedTextures.clear();
             DynamicAtlas.SCRATCH.invalidateKnownFurniture();
         }
@@ -282,7 +286,18 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
             case SPRITES -> spritesComponent.render(graphics);
         }
 
-        renderError(graphics, height / 2);
+        renderError(graphics, topPos + windowHeight - 16);
+    }
+
+    @Override
+    protected void renderError(GuiGraphics graphics, int y) {
+        if (error == null) return;
+
+        graphics.drawCenteredString(font, error, getRightPaneCenterX(), y, 0xFF5555);
+
+        if (System.currentTimeMillis() - lastErrorTime > 5000) {
+            clearError();
+        }
     }
 
     public Vector3f quantVector(Vector3f normal, float offset, boolean quantize) {
