@@ -55,7 +55,7 @@ public class DelayedFurnitureRenderer {
                 // Data available, re-render
                 if (status.data() != null) {
                     Common.delayedRenders++;
-                    client.levelRenderer.setSectionDirty(
+                    client.levelExtractor.setSectionDirty(
                             SectionPos.blockToSectionCoord(pos.getX()),
                             SectionPos.blockToSectionCoord(pos.getY()),
                             SectionPos.blockToSectionCoord(pos.getZ())

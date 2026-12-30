@@ -41,7 +41,7 @@ public class FurnitureModelFactory {
     private int zFightingCounter = 0;
 
     private FurnitureModelFactory(FurnitureData data, DynamicAtlas atlas, boolean storeTextures) {
-        this.inEditor = atlas == DynamicAtlas.SCRATCH && Minecraft.getInstance().screen instanceof ArtisansWorkstationEditorScreen;
+        this.inEditor = atlas == DynamicAtlas.SCRATCH && Minecraft.getInstance().gui.screen() instanceof ArtisansWorkstationEditorScreen;
         this.atlas = atlas;
         this.data = data;
         this.solidStates = data.getUniqueSolidStates();

@@ -19,7 +19,7 @@ public class ClientHandlerImpl implements ClientHandler {
 
     @Override
     public void openScreen() {
-        Minecraft.getInstance().setScreen(new ArtisansWorkstationLibraryScreen());
+        Minecraft.getInstance().gui.setScreen(new ArtisansWorkstationLibraryScreen());
     }
 
     @Override

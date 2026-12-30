@@ -63,7 +63,7 @@ public class PreviewParticleEngine {
             particle.extract(renderState, camera, partialTicks);
         }
         if (!renderState.isEmpty()) {
-            collector.submitParticleGroup(renderState);
+            collector.submitQuadParticleGroup(renderState);
         }
     }
 }

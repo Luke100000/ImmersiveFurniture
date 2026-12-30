@@ -93,7 +93,7 @@ public class Client {
 
         Minecraft minecraft = Minecraft.getInstance();
         DynamicAtlas.BAKED.clear();
-        minecraft.levelRenderer.allChanged();
+        minecraft.levelExtractor.allChanged();
         atlasRefreshPromptShown = false;
     }
 

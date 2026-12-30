@@ -22,15 +22,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -50,11 +47,10 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
     private @Nullable GpuBuffer lightingBuffer;
     private @Nullable Lights uploadedLights;
 
-    public FurnitureGuiRenderer(MultiBufferSource.BufferSource bufferSource) {
-        super(bufferSource);
+    public FurnitureGuiRenderer() {
     }
 
-    // 26.1.2 only takes UBO slices for shader lights, and none of its fixed Lighting entries matches 1.20.1's
+    // Shader lights are UBO slices only, and none of vanilla's fixed Lighting entries matches 1.20.1's preview lights
     private GpuBufferSlice lighting(FurnitureGuiRenderState state) {
         Lights lights = state.inEditor()
                 ? PreviewLighting.editor(state.yaw(), state.pitch())
@@ -108,9 +104,8 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
     }
 
     @Override
-    protected void renderToTexture(FurnitureGuiRenderState state, PoseStack poseStack) {
+    protected void renderToTexture(FurnitureGuiRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
         Minecraft minecraft = Minecraft.getInstance();
-        GpuBufferSlice previousLights = RenderSystem.getShaderLights();
         RenderSystem.setShaderLights(lighting(state));
 
         FurnitureData data = state.data();
@@ -127,90 +122,75 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
         Matrix4f perspective = state.inEditor()
                 ? Utils.perspective(cx, cy, 0.0f, physicalScale * ArtisansWorkstationEditorScreen.CAMERA_DISTANCE)
                 : null;
+        if (perspective != null) {
+            RenderSystem.getModelViewStack().mul(perspective);
+        }
 
         poseStack.pushPose();
-        Matrix4fStack modelView = perspective != null ? RenderSystem.getModelViewStack() : null;
-        if (modelView != null) {
-            modelView.pushMatrix();
-            modelView.mul(perspective);
+        // Cancel PictureInPictureRenderer.prepare()'s Z-flip so depth and face winding match 1.21.1
+        poseStack.scale(1.0f, 1.0f, -1.0f);
+        poseStack.mulPose(new Quaternionf().rotateX(state.pitch()).rotateY(state.yaw()));
+        poseStack.scale(1.0f, -1.0f, 1.0f);
+        poseStack.translate(-state.pivotOffset().x, -state.pivotOffset().y, -state.pivotOffset().z);
+
+        CompositeBakedModel bakedModel = FurnitureModelBaker.getAsyncModel(data, DynamicAtlas.SCRATCH, state.activeState());
+        if (state.inEditor()) {
+            if (bakedModel == null) {
+                bakedModel = lastBakedModel;
+            } else {
+                lastBakedModel = bakedModel;
+            }
         }
 
-        try {
-            // Cancel PictureInPictureRenderer.prepare()'s Z-flip so depth and face winding match 1.21.1
-            poseStack.scale(1.0f, 1.0f, -1.0f);
-            poseStack.mulPose(new Quaternionf().rotateX(state.pitch()).rotateY(state.yaw()));
-            poseStack.scale(1.0f, -1.0f, 1.0f);
-            poseStack.translate(-state.pivotOffset().x, -state.pivotOffset().y, -state.pivotOffset().z);
+        int light = state.nightMode() ? data.lightLevel : 15;
+        int packedLight = (light << 20) | (light << 4);
 
-            FeatureRenderDispatcher featureRenderDispatcher = minecraft.gameRenderer.getFeatureRenderDispatcher();
-            SubmitNodeCollector collector = featureRenderDispatcher.getSubmitNodeStorage();
-
-            CompositeBakedModel bakedModel = FurnitureModelBaker.getAsyncModel(data, DynamicAtlas.SCRATCH, state.activeState());
-            if (state.inEditor()) {
-                if (bakedModel == null) {
-                    bakedModel = lastBakedModel;
-                } else {
-                    lastBakedModel = bakedModel;
-                }
-            }
-
-            int light = state.nightMode() ? data.lightLevel : 15;
-            int packedLight = (light << 20) | (light << 4);
-
-            if (bakedModel != null) {
-                FurnitureBlockEntityRenderer.submitFurniture(
-                        data, poseStack, collector, packedLight, OverlayTexture.NO_OVERLAY, bakedModel, DynamicAtlas.SCRATCH
-                );
-                FurnitureBlockEntityRenderer.submitExampleItems(
-                        minecraft.getItemModelResolver(), minecraft.level, state.activeState(), poseStack, collector, packedLight, OverlayTexture.NO_OVERLAY, data
-                );
-            }
-
-            if (state.showFloorGrid()) {
-                renderFloorGrid(poseStack, collector, data.meshBoundingBox(), state.scale());
-            }
-
-            if (state.showCheckerPlane()) {
-                submitCheckerPlane(poseStack, collector, data.size.x, data.size.z);
-                if (state.backwardsCheckerPlane()) {
-                    poseStack.pushPose();
-                    poseStack.mulPose(new Quaternionf().rotateX((float) Math.PI / 2));
-                    poseStack.translate(0, data.size.z, 0);
-                    poseStack.scale(1, 1, -1);
-                    submitCheckerPlane(poseStack, collector, data.size.x, data.size.y);
-                    poseStack.popPose();
-                }
-            }
-
-            if (perspective != null && !state.outlines().isEmpty()) {
-                submitOutlines(poseStack.last().pose(), perspective, collector, state.outlines(), guiScale, physicalScale);
-            }
-
-            // Particles
-            long time = System.currentTimeMillis() / 50;
-            float partialTicks = (System.currentTimeMillis() % 50) / 50.0f;
-            if (time != data.lastTick) {
-                data.lastTick = time;
-                ClientLevel level = minecraft.level;
-                LocalPlayer player = minecraft.player;
-                if (level != null && player != null) {
-                    if (level.getRandom().nextFloat() < 0.2f) {
-                        data.tick(level, player.getOnPos(), state.activeState(), null, level.getRandom(), ArtisansWorkstationScreen.getParticleEngine(data)::addParticle, true, state.inEditor());
-                    }
-                    ArtisansWorkstationScreen.getParticleEngine(data).tick();
-                }
-            }
-            ArtisansWorkstationScreen.getParticleEngine(data).submitParticles(collector, state.yaw(), state.pitch(), partialTicks);
-
-            featureRenderDispatcher.renderAllFeatures();
-            this.bufferSource.endBatch();
-        } finally {
-            if (modelView != null) {
-                modelView.popMatrix();
-            }
-            poseStack.popPose();
-            RenderSystem.setShaderLights(previousLights);
+        if (bakedModel != null) {
+            FurnitureBlockEntityRenderer.submitFurniture(
+                    data, poseStack, collector, packedLight, OverlayTexture.NO_OVERLAY, bakedModel, DynamicAtlas.SCRATCH
+            );
+            FurnitureBlockEntityRenderer.submitExampleItems(
+                    minecraft.getItemModelResolver(), minecraft.level, state.activeState(), poseStack, collector, packedLight, OverlayTexture.NO_OVERLAY, data
+            );
         }
+
+        if (state.showFloorGrid()) {
+            renderFloorGrid(poseStack, collector, data.meshBoundingBox(), state.scale());
+        }
+
+        if (state.showCheckerPlane()) {
+            submitCheckerPlane(poseStack, collector, data.size.x, data.size.z);
+            if (state.backwardsCheckerPlane()) {
+                poseStack.pushPose();
+                poseStack.mulPose(new Quaternionf().rotateX((float) Math.PI / 2));
+                poseStack.translate(0, data.size.z, 0);
+                poseStack.scale(1, 1, -1);
+                submitCheckerPlane(poseStack, collector, data.size.x, data.size.y);
+                poseStack.popPose();
+            }
+        }
+
+        if (perspective != null && !state.outlines().isEmpty()) {
+            submitOutlines(poseStack.last().pose(), perspective, collector, state.outlines(), guiScale, physicalScale);
+        }
+
+        // Particles
+        long time = System.currentTimeMillis() / 50;
+        float partialTicks = (System.currentTimeMillis() % 50) / 50.0f;
+        if (time != data.lastTick) {
+            data.lastTick = time;
+            ClientLevel level = minecraft.level;
+            LocalPlayer player = minecraft.player;
+            if (level != null && player != null) {
+                if (level.getRandom().nextFloat() < 0.2f) {
+                    data.tick(level, player.getOnPos(), state.activeState(), null, level.getRandom(), ArtisansWorkstationScreen.getParticleEngine(data)::addParticle, true, state.inEditor());
+                }
+                ArtisansWorkstationScreen.getParticleEngine(data).tick();
+            }
+        }
+        ArtisansWorkstationScreen.getParticleEngine(data).submitParticles(collector, state.yaw(), state.pitch(), partialTicks);
+
+        poseStack.popPose();
     }
 
     private static void submitOutlines(Matrix4f modelPose, Matrix4f perspective, SubmitNodeCollector collector, List<FurnitureGuiRenderState.Outline> outlines, float guiScale, float physicalScale) {

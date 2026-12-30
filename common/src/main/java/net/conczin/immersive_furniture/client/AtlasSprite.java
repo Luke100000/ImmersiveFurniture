@@ -69,11 +69,7 @@ public class AtlasSprite {
                     i,
                     0,
                     destX >> i,
-                    destY >> i,
-                    contents.width() >> i,
-                    contents.height() >> i,
-                    0,
-                    0
+                    destY >> i
             );
         }
 

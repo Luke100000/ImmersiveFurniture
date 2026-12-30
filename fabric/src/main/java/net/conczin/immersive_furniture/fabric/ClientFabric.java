@@ -68,7 +68,7 @@ public final class ClientFabric implements ClientModInitializer {
         BlockEntityRenderers.register(BlockEntityTypes.FURNITURE, FurnitureBlockEntityRenderer::new);
         EntityRenderers.register(Entities.SITTING, SittingEntityRenderer::new);
         SpecialModelRenderersAccessor.getIdMapper().put(Common.locate("furniture"), FurnitureSpecialModelRenderer.Unbaked.MAP_CODEC);
-        PictureInPictureRendererRegistry.register(ctx -> new FurnitureGuiRenderer(ctx.bufferSource()));
+        PictureInPictureRendererRegistry.register(ctx -> new FurnitureGuiRenderer());
     }
 
     static {

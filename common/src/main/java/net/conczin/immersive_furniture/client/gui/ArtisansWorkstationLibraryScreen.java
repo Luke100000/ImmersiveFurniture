@@ -278,7 +278,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
                                     String authUrl = Auth.authenticate(getPlayerName());
                                     authenticating = true;
                                     isBrowserOpen = true;
-                                    Minecraft.getInstance().setScreen(new AuthLinkScreen(authUrl));
+                                    Minecraft.getInstance().gui.setScreen(new AuthLinkScreen(authUrl));
                                 }
                             })
                             .bounds(leftPos + windowWidth - 64 - 4, topPos + 4, 64, 20)
@@ -292,7 +292,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
                                 if (minecraft != null) {
                                     FurnitureData data = new FurnitureData();
                                     data.name = "";
-                                    minecraft.setScreen(new ArtisansWorkstationEditorScreen(data));
+                                    minecraft.gui.setScreen(new ArtisansWorkstationEditorScreen(data));
                                 }
                             })
                             .bounds(leftPos + windowWidth - 64 - 4, topPos + windowHeight - 24, 64, 20)
@@ -354,7 +354,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             addButton(x, y, 22, 22, 114, "gui.immersive_furniture.modify", () -> {
                 FurnitureData data = FurnitureDataManager.getData(selected);
                 if (minecraft != null && data != null) {
-                    minecraft.setScreen(new ArtisansWorkstationEditorScreen(new FurnitureData(data)));
+                    minecraft.gui.setScreen(new ArtisansWorkstationEditorScreen(new FurnitureData(data)));
                 }
             });
             x += 25;
@@ -418,7 +418,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
                                 }
                                 Network.sendToServer(new CraftRequest(data, holdingShift()));
                                 if (!holdingCtrl() && !holdingShift()) {
-                                    Minecraft.getInstance().setScreen(null);
+                                    Minecraft.getInstance().gui.setScreen(null);
                                 }
                             })
                             .bounds(leftPos + windowWidth - 68, topPos + windowHeight - 24, 64, 20)
@@ -735,11 +735,11 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
         protected void addButtons(net.minecraft.client.gui.layouts.LinearLayout buttonLayout) {
             buttonLayout.addChild(Button.builder(Component.translatable("chat.link.open"), button -> {
                 Util.getPlatform().openUri(authUrl);
-                Minecraft.getInstance().setScreen(ArtisansWorkstationLibraryScreen.this);
+                Minecraft.getInstance().gui.setScreen(ArtisansWorkstationLibraryScreen.this);
             }).width(100).build());
             buttonLayout.addChild(Button.builder(Component.translatable("chat.copy"), button -> {
                 copyToClipboard();
-                Minecraft.getInstance().setScreen(ArtisansWorkstationLibraryScreen.this);
+                Minecraft.getInstance().gui.setScreen(ArtisansWorkstationLibraryScreen.this);
             }).width(100).build());
             buttonLayout.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> cancelAuthentication()).width(100).build());
         }
@@ -758,7 +758,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             authenticated = false;
             authenticating = false;
             isBrowserOpen = false;
-            Minecraft.getInstance().setScreen(ArtisansWorkstationLibraryScreen.this);
+            Minecraft.getInstance().gui.setScreen(ArtisansWorkstationLibraryScreen.this);
         }
     }
 

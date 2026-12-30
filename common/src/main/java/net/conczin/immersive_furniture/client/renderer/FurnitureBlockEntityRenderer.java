@@ -12,7 +12,6 @@ import net.conczin.immersive_furniture.client.model.FurnitureModelBaker;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -189,22 +188,6 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
                 QuadCollection collection = entry.getValue();
                 collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) ->
                         renderQuadList(pose, consumer, collection.getAll(), packedLight, packedOverlay, blocksAtlas));
-            }
-        }
-    }
-
-    public static void renderFurnitureImmediate(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, CompositeBakedModel bakedModel, DynamicAtlas atlas) {
-        for (int i = 0; i < 2; i++) {
-            boolean blocksAtlas = i == 1;
-            Identifier location = blocksAtlas ? TextureAtlas.LOCATION_BLOCKS : atlas.getLocation();
-            for (Map.Entry<ChunkSectionLayer, QuadCollection> entry : bakedModel.getModels().entrySet()) {
-                RenderType renderType = switch (entry.getKey()) {
-                    case CUTOUT -> RenderTypes.entityCutout(location);
-                    case TRANSLUCENT -> RenderTypes.entityTranslucent(location);
-                    case SOLID -> RenderTypes.entitySolid(location);
-                };
-                VertexConsumer consumer = buffer.getBuffer(renderType);
-                renderQuadList(poseStack.last(), consumer, entry.getValue().getAll(), packedLight, packedOverlay, blocksAtlas);
             }
         }
     }

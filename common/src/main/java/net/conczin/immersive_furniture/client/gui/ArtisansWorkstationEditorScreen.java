@@ -219,7 +219,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     private void cancel() {
         if (lastCriticalActionAttempt + 5000 > System.currentTimeMillis()) {
-            Minecraft.getInstance().setScreen(new ArtisansWorkstationLibraryScreen());
+            Minecraft.getInstance().gui.setScreen(new ArtisansWorkstationLibraryScreen());
         } else {
             // Ask for confirmation
             lastCriticalActionAttempt = System.currentTimeMillis();

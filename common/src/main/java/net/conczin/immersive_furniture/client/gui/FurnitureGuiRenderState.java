@@ -3,7 +3,7 @@ package net.conczin.immersive_furniture.client.gui;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
-import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
@@ -88,7 +88,7 @@ public record FurnitureGuiRenderState(
     }
 
     @Override
-    public Matrix3x2f pose() {
+    public Matrix3x2fc pose() {
         return IDENTITY_POSE;
     }
 }

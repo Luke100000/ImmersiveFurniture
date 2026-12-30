@@ -136,7 +136,7 @@ public class SettingsComponent extends ScreenComponent {
             ArtisansWorkstationLibraryScreen libraryScreen = new ArtisansWorkstationLibraryScreen();
             libraryScreen.setSelected(FurnitureDataManager.getSafeLocalLocation(screen.data));
             libraryScreen.setTab(ArtisansWorkstationLibraryScreen.Tab.LOCAL);
-            Minecraft.getInstance().setScreen(libraryScreen);
+            Minecraft.getInstance().gui.setScreen(libraryScreen);
         }, leftPos + 6, topPos + height - 26, width - 12);
         updateSaveButton();
     }
