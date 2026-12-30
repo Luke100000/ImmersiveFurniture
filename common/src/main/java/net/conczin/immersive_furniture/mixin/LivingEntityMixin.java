@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
@@ -62,6 +63,9 @@ public abstract class LivingEntityMixin extends Entity {
             this.setSleepingPos(pos);
             this.setDeltaMovement(Vec3.ZERO);
             this.needsSync = true;
+            if ((Object) this instanceof Player player) {
+                ((PlayerAccessor) player).immersiveFurniture$setSleepCounter(0);
+            }
             cir.setReturnValue(true);
         }
     }
