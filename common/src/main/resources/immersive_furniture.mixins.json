@@ -10,7 +10,7 @@
   "client": [
     "client.BlockStateModelSetMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin",
     "client.GuiGraphicsExtractorMixin",
-    "client.LevelRendererMixin", "client.LivingEntityRendererMixin", "client.MinecraftMixin",
+    "client.LevelRendererMixin", "client.LivingEntityRendererMixin", "client.LivingEntityRenderStateMixin", "client.MinecraftMixin",
     "client.MultiPlayerGameModeMixin", "client.ScreenMixin", "client.SpecialModelRenderersAccessor",
     "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
   ]

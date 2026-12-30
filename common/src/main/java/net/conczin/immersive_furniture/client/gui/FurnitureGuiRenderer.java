@@ -5,12 +5,14 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.conczin.immersive_furniture.client.Utils;
+import net.conczin.immersive_furniture.client.model.ClientModelUtils;
 import net.conczin.immersive_furniture.client.model.CompositeBakedModel;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
 import net.conczin.immersive_furniture.client.model.FurnitureModelBaker;
 import net.conczin.immersive_furniture.client.model.TransparencyManager;
 import net.conczin.immersive_furniture.client.renderer.FurnitureBlockEntityRenderer;
 import net.conczin.immersive_furniture.data.FurnitureData;
+import net.conczin.immersive_furniture.data.ModelUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -20,10 +22,15 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+
+import java.util.List;
 
 public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiRenderState> {
     private static CompositeBakedModel lastBakedModel = null;
@@ -66,12 +73,16 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
         float cx = basePose.m30();
         float cy = basePose.m31();
         float physicalScale = basePose.m00();
+        float guiScale = physicalScale / Math.max(1e-5f, state.scale());
+        Matrix4f perspective = state.inEditor()
+                ? Utils.perspective(cx, cy, 0.0f, physicalScale * ArtisansWorkstationEditorScreen.CAMERA_DISTANCE)
+                : null;
 
         poseStack.pushPose();
-        Matrix4fStack modelView = state.inEditor() ? RenderSystem.getModelViewStack() : null;
+        Matrix4fStack modelView = perspective != null ? RenderSystem.getModelViewStack() : null;
         if (modelView != null) {
             modelView.pushMatrix();
-            modelView.mul(Utils.perspective(cx, cy, 0.0f, physicalScale * ArtisansWorkstationEditorScreen.CAMERA_DISTANCE));
+            modelView.mul(perspective);
         }
 
         try {
@@ -121,6 +132,10 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
                 }
             }
 
+            if (perspective != null && !state.outlines().isEmpty()) {
+                submitOutlines(poseStack.last().pose(), perspective, collector, state.outlines(), guiScale, physicalScale);
+            }
+
             // Particles
             long time = System.currentTimeMillis() / 50;
             float partialTicks = (System.currentTimeMillis() % 50) / 50.0f;
@@ -145,6 +160,56 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
             }
             poseStack.popPose();
         }
+    }
+
+    private static void submitOutlines(Matrix4f modelPose, Matrix4f perspective, SubmitNodeCollector collector, List<FurnitureGuiRenderState.Outline> outlines, float guiScale, float physicalScale) {
+        Matrix4f pipProjection = perspective.mul(modelPose, new Matrix4f());
+        Matrix4f invPerspective = new Matrix4f(perspective).invert();
+        float zBias = Math.min(2.0f * guiScale, physicalScale * 0.02f);
+
+        collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, consumer) -> {
+            Matrix4f identity = pose.pose();
+            for (FurnitureGuiRenderState.Outline outline : outlines) {
+                FurnitureData.Element element = outline.element();
+                if (!isInFront(pipProjection, ModelUtils.getCorners(element))) continue;
+
+                float[] fs = ClientModelUtils.getShapeData(element);
+                for (Direction facing : Direction.values()) {
+                    Vector3f[] vertices = ClientModelUtils.getVertices(element, facing, fs, pipProjection);
+                    float adjustedWidth = element.type == FurnitureData.ElementType.PLAYER_POSE && facing == Direction.NORTH
+                            ? (1.5f + outline.width() * 0.5f)
+                            : outline.width();
+                    float halfW = adjustedWidth * guiScale * 0.5f;
+                    for (int i = 0; i < 4; i++) {
+                        Vector3f v0 = vertices[i];
+                        Vector3f v1 = vertices[(i + 1) % 4];
+                        float dx = v1.x - v0.x;
+                        float dy = v1.y - v0.y;
+                        float length = (float) Math.sqrt(dx * dx + dy * dy);
+                        if (length < 1e-5f) continue;
+
+                        float nx = dy / length * halfW;
+                        float ny = -dx / length * halfW;
+                        Vector3f p0 = invPerspective.transformProject(new Vector3f(v1.x - nx, v1.y - ny, v1.z + zBias));
+                        Vector3f p1 = invPerspective.transformProject(new Vector3f(v1.x + nx, v1.y + ny, v1.z + zBias));
+                        Vector3f p2 = invPerspective.transformProject(new Vector3f(v0.x + nx, v0.y + ny, v0.z + zBias));
+                        Vector3f p3 = invPerspective.transformProject(new Vector3f(v0.x - nx, v0.y - ny, v0.z + zBias));
+                        consumer.addVertex(identity, p0.x, p0.y, p0.z).setColor(0.0f, 0.0f, 0.0f, 1.0f);
+                        consumer.addVertex(identity, p1.x, p1.y, p1.z).setColor(0.0f, 0.0f, 0.0f, 1.0f);
+                        consumer.addVertex(identity, p2.x, p2.y, p2.z).setColor(0.0f, 0.0f, 0.0f, 1.0f);
+                        consumer.addVertex(identity, p3.x, p3.y, p3.z).setColor(0.0f, 0.0f, 0.0f, 1.0f);
+                    }
+                }
+            }
+        });
+    }
+
+    private static boolean isInFront(Matrix4f pipProjection, Vector3f... positions) {
+        for (Vector3f position : positions) {
+            Vector4f projected = pipProjection.transform(new Vector4f(new Vector3f(position).div(16.0f), 1.0f));
+            if (projected.w < 0.1f) return false;
+        }
+        return true;
     }
 
     private static void submitCheckerPlane(PoseStack poseStack, SubmitNodeCollector collector, float w, float h) {

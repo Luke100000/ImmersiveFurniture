@@ -746,7 +746,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
 
         @Override
         public boolean keyPressed(KeyEvent event) {
-            if (event.key() == 256) {
+            if (event.key() == InputConstants.KEY_ESCAPE) {
                 cancelAuthentication();
                 return true;
             }
@@ -805,7 +805,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (selected != null) {
-            if (event.button() == 0) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 previewYaw += (float) (dragX * 0.015f);
                 previewPitch -= (float) (dragY * 0.015f);
             }

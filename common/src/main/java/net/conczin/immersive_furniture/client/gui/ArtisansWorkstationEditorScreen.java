@@ -1,10 +1,10 @@
 package net.conczin.immersive_furniture.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.Utils;
 import net.conczin.immersive_furniture.client.gui.components.*;
 import net.conczin.immersive_furniture.client.gui.widgets.StateImageButton;
-import net.conczin.immersive_furniture.client.model.ClientModelUtils;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
 import net.conczin.immersive_furniture.client.model.MaterialRegistry;
 import net.conczin.immersive_furniture.config.Config;
@@ -386,9 +386,9 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         double mouseY = event.y();
         int button = event.button();
         boolean shift = Minecraft.getInstance().hasShiftDown();
-        if ((button == 0 || button == 1) && hoverResult != null) {
+        if ((button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT) && hoverResult != null) {
             boolean samePos = lastMouseX == (int) mouseX && lastMouseY == (int) mouseY;
-            if (button == 0 && shift && selectedElements.contains(hoverResult.element)) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && shift && selectedElements.contains(hoverResult.element)) {
                 selectedElements.remove(hoverResult.element);
             } else {
                 selectElement(hoverResult.element(), shift || (selectedElements.size() > 1 && !samePos));
@@ -406,13 +406,13 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 }
             }
 
-            draggingContext = new DraggingContext(hoverResult.element(), hoverResult.direction(), hoverResult.point(), mouseX, mouseY, button == 1);
+            draggingContext = new DraggingContext(hoverResult.element(), hoverResult.direction(), hoverResult.point(), mouseX, mouseY, button == InputConstants.MOUSE_BUTTON_RIGHT);
             isRotatingView = false;
             isPanningView = false;
             init();
         } else if (isOverRightWindow(mouseX, mouseY)) {
-            isPanningView = button == 1 || ((button == 0 || button == 2) && shift);
-            isRotatingView = !isPanningView && (button == 0 || button == 2);
+            isPanningView = button == InputConstants.MOUSE_BUTTON_RIGHT || ((button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_MIDDLE) && shift);
+            isRotatingView = !isPanningView && (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_MIDDLE);
         } else {
             isRotatingView = false;
             isPanningView = false;
@@ -437,9 +437,9 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
         boolean stationaryClick = lastMouseX == (int) mouseX && lastMouseY == (int) mouseY && isOverRightWindow(mouseX, mouseY);
         if (stationaryClick) {
-            if (button == 2) {
+            if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
                 camOffset.zero();
-            } else if (button == 0 && !selectedElements.isEmpty() && hoverResult == null && !Minecraft.getInstance().hasShiftDown()) {
+            } else if (button == InputConstants.MOUSE_BUTTON_LEFT && !selectedElements.isEmpty() && hoverResult == null && !Minecraft.getInstance().hasShiftDown()) {
                 selectedElements.clear();
                 init();
             }
@@ -497,22 +497,22 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 }
                 init();
             }
-        } else if (keyCode == 261) {
+        } else if (keyCode == InputConstants.KEY_DELETE) {
             // Delete
             if (!selectedElements.isEmpty() && isOverRightWindow(lastMouseX, lastMouseY)) {
                 data.elements.removeAll(selectedElements);
                 selectedElements.clear();
                 init();
             }
-        } else if (keyCode == 68 && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown()) {
+        } else if (keyCode == InputConstants.KEY_D && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown()) {
             // Duplicate
             modelComponent.duplicateElements();
-        } else if (keyCode == 65 && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown()) {
+        } else if (keyCode == InputConstants.KEY_A && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown()) {
             // Select all
             selectedElements.clear();
             selectedElements.addAll(data.elements);
             init();
-        } else if (keyCode == 77 && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown()) {
+        } else if (keyCode == InputConstants.KEY_M && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown()) {
             // Paste material
             if (!selectedElements.isEmpty() && !copiedElements.isEmpty()) {
                 FurnitureData.Element element = new FurnitureData.Element(copiedElements.get(0));
@@ -544,7 +544,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     public static boolean isUndo(KeyEvent event) {
         int keyCode = event.key();
-        return (keyCode == 89 || keyCode == 90) && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown();
+        return (keyCode == InputConstants.KEY_Y || keyCode == InputConstants.KEY_Z) && event.hasControlDown() && !event.hasShiftDown() && !event.hasAltDown();
     }
 
     @Override
@@ -642,17 +642,6 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 data.size.z / 2.0f + camOffset.z
         );
 
-        if (x1 > x0 && y1 > y0) {
-            var accessor = (GuiGraphicsExtractorAccess) graphics;
-            accessor.immersiveFurniture$getGuiRenderState().addPicturesInPictureState(new FurnitureGuiRenderState(
-                    data, currentState, nightMode, true,
-                    false, true, backwardsCheckerPlane,
-                    yaw, pitch, pivotOffset,
-                    x0, y0, x1, y1, size,
-                    accessor.immersiveFurniture$peekScissorStack()
-            ));
-        }
-
         float centerX = (x0 + x1) / 2.0f;
         float centerY = (y0 + y1) / 2.0f;
         Matrix4f perspective = Utils.perspective(centerX, centerY, 0.0f, size * CAMERA_DISTANCE);
@@ -681,6 +670,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
             }
         }
 
+        List<FurnitureGuiRenderState.Outline> outlines = new ArrayList<>();
         if (results.isEmpty() || !isOverRightWindow(mouseX, mouseY)) {
             hoverResult = null;
         } else {
@@ -700,21 +690,34 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
             // Highlight the hovered element
             float selectionWidth = selectedElements.contains(hoverResult.element()) ? 1.25f : 1.0f;
-            drawSelection(graphics, hoverResult.element(), projection, selectionWidth, false);
+            outlines.add(new FurnitureGuiRenderState.Outline(hoverResult.element(), selectionWidth));
         }
 
         // Highlight the selected element
         for (FurnitureData.Element selectedElement : selectedElements) {
-            drawSelection(graphics, selectedElement, projection, 0.6f, true);
+            outlines.add(new FurnitureGuiRenderState.Outline(selectedElement, 0.6f));
         }
 
         // Highlight all non-solid elements
         for (FurnitureData.Element element : data.elements) {
             if (element.isMasked(currentState) && element.type != FurnitureData.ElementType.ELEMENT && element.type != FurnitureData.ElementType.SPRITE) {
-                drawSelection(graphics, element, projection, 0.4f, true);
+                outlines.add(new FurnitureGuiRenderState.Outline(element, 0.4f));
             }
         }
 
+        if (x1 > x0 && y1 > y0) {
+            var accessor = (GuiGraphicsExtractorAccess) graphics;
+            accessor.immersiveFurniture$getGuiRenderState().addPicturesInPictureState(new FurnitureGuiRenderState(
+                    data, currentState, nightMode, true,
+                    false, true, backwardsCheckerPlane,
+                    yaw, pitch, pivotOffset,
+                    x0, y0, x1, y1, size,
+                    outlines,
+                    accessor.immersiveFurniture$peekScissorStack()
+            ));
+        }
+
+        // Only the axis draws through the model
         drawActiveAxis(graphics);
     }
 
@@ -760,21 +763,6 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
             Vector3f start = projection.transformProject(from.div(16.0f));
             Vector3f end = projection.transformProject(to.div(16.0f));
             line(graphics, start.x, start.y, end.x, end.y, 0.75f, 0.37f, 0.54f, 0.85f, alpha);
-        }
-    }
-
-    void drawSelection(GuiGraphicsExtractor graphics, FurnitureData.Element element, Matrix4f pose, float width, boolean overlay) {
-        if (!isInFront(ModelUtils.getCorners(element))) return;
-
-        float[] fs = ClientModelUtils.getShapeData(element);
-        for (Direction facing : Direction.values()) {
-            Vector3f[] vertices = ClientModelUtils.getVertices(element, facing, fs, pose);
-            for (int i = 0; i < 4; i++) {
-                Vector3f vertex = vertices[i];
-                Vector3f nextVertex = vertices[(i + 1) % 4];
-                float adjustedWidth = element.type == FurnitureData.ElementType.PLAYER_POSE && facing == Direction.NORTH ? (1.5f + width * 0.5f) : width;
-                line(graphics, vertex.x(), vertex.y(), nextVertex.x(), nextVertex.y(), adjustedWidth, 0.0f, 0.0f, 0.0f, 1.0f);
-            }
         }
     }
 
