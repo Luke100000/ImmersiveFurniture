@@ -1,10 +1,15 @@
 package net.conczin.immersive_furniture.client.gui;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.conczin.immersive_furniture.client.Utils;
+import net.conczin.immersive_furniture.client.gui.PreviewLighting.Lights;
 import net.conczin.immersive_furniture.client.model.ClientModelUtils;
 import net.conczin.immersive_furniture.client.model.CompositeBakedModel;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
@@ -29,7 +34,10 @@ import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.system.MemoryStack;
 
+import java.nio.ByteBuffer;
 import java.util.List;
 
 public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiRenderState> {
@@ -39,8 +47,49 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
     private static final float GRID_SPACING = 0.25f;
     private static final float GRID_SEGMENT = 1 / 16.0f;
 
+    private @Nullable GpuBuffer lightingBuffer;
+    private @Nullable Lights uploadedLights;
+
     public FurnitureGuiRenderer(MultiBufferSource.BufferSource bufferSource) {
         super(bufferSource);
+    }
+
+    // 26.1.2 only takes UBO slices for shader lights, and none of its fixed Lighting entries matches 1.20.1's
+    private GpuBufferSlice lighting(FurnitureGuiRenderState state) {
+        Lights lights = state.inEditor()
+                ? PreviewLighting.editor(state.yaw(), state.pitch())
+                : PreviewLighting.gallery(state.pitch());
+
+        GpuDevice device = RenderSystem.getDevice();
+        if (this.lightingBuffer == null) {
+            this.lightingBuffer = device.createBuffer(
+                    () -> "Immersive Furniture lighting UBO",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                    Lighting.UBO_SIZE);
+            this.uploadedLights = null;
+        }
+
+        if (!lights.equals(this.uploadedLights)) {
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                ByteBuffer data = Std140Builder.onStack(stack, Lighting.UBO_SIZE)
+                        .putVec3(lights.light0())
+                        .putVec3(lights.light1())
+                        .get();
+                device.createCommandEncoder().writeToBuffer(this.lightingBuffer.slice(), data);
+            }
+            this.uploadedLights = lights;
+        }
+
+        return this.lightingBuffer.slice();
+    }
+
+    @Override
+    public void close() {
+        super.close();
+        if (this.lightingBuffer != null) {
+            this.lightingBuffer.close();
+            this.lightingBuffer = null;
+        }
     }
 
     @Override
@@ -61,7 +110,8 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
     @Override
     protected void renderToTexture(FurnitureGuiRenderState state, PoseStack poseStack) {
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
+        GpuBufferSlice previousLights = RenderSystem.getShaderLights();
+        RenderSystem.setShaderLights(lighting(state));
 
         FurnitureData data = state.data();
         TransparencyManager.heySodiumImInUse(data);
@@ -159,6 +209,7 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
                 modelView.popMatrix();
             }
             poseStack.popPose();
+            RenderSystem.setShaderLights(previousLights);
         }
     }
 
