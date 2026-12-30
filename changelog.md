@@ -13,6 +13,7 @@
 * Fixed ambient occlusion artifacts on rotated elements
 * Added camera panning in the editor
 * Preserved baked textures in the editor for elements with missing or unavailable materials
+* Fixed crash on some furniture with many item sprites
 
 # 0.5.0
 
