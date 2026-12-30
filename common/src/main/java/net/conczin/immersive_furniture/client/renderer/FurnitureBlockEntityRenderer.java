@@ -89,8 +89,13 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
         int slot = 0;
         for (FurnitureData.Element element : data.elements) {
             if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(state)) {
-                ItemStack itemstack = blockEntity == null ? Items.APPLE.getDefaultInstance() : blockEntity.getItem(slot);
-                if (!itemstack.isEmpty()) {
+                if (blockEntity == null) {
+                    return true;
+                }
+                if (slot >= blockEntity.getItems().size()) {
+                    return false;
+                }
+                if (!blockEntity.getItem(slot).isEmpty()) {
                     return true;
                 }
                 slot++;
@@ -103,12 +108,17 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
         int slot = 0;
         for (FurnitureData.Element element : data.elements) {
             if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(state)) {
-                ItemStack itemStack = blockEntity == null ? (
-                        slot % 4 == 0 ? Items.APPLE.getDefaultInstance()
-                                : slot % 4 == 1 ? Items.FURNACE.getDefaultInstance()
-                                : slot % 4 == 2 ? Items.DIAMOND_PICKAXE.getDefaultInstance()
-                                : Items.OAK_FENCE.getDefaultInstance()
-                ) : blockEntity.getItem(slot);
+                ItemStack itemStack;
+                if (blockEntity == null) {
+                    itemStack = slot % 4 == 0 ? Items.APPLE.getDefaultInstance()
+                            : slot % 4 == 1 ? Items.FURNACE.getDefaultInstance()
+                            : slot % 4 == 2 ? Items.DIAMOND_PICKAXE.getDefaultInstance()
+                            : Items.OAK_FENCE.getDefaultInstance();
+                } else if (slot < blockEntity.getItems().size()) {
+                    itemStack = blockEntity.getItem(slot);
+                } else {
+                    itemStack = ItemStack.EMPTY;
+                }
                 if (!itemStack.isEmpty()) {
                     Vector3f center = element.getCenter();
                     Quaternionf quaternion = ModelUtils.getElementRotation(element.getRotation());
