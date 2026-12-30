@@ -130,7 +130,7 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
         if (blockState.getBlock() instanceof BaseFurnitureBlock) {
             float yaw = -blockState.getValue(BaseFurnitureBlock.FACING).getOpposite().toYRot();
             poseStack.translate(0.5F, 0.5F, 0.5F);
-            poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+            poseStack.rotate(Axis.YP.rotationDegrees(yaw));
             poseStack.translate(-0.5F, -0.5F, -0.5F);
         }
     }
@@ -141,7 +141,7 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
 
         poseStack.pushPose();
         poseStack.translate(center.x / 16.0, center.y / 16.0, center.z / 16.0);
-        poseStack.mulPose(quaternion);
+        poseStack.rotate(quaternion);
         poseStack.scale(element.sprite.size, element.sprite.size, element.sprite.size);
 
         AABB box = itemState.getModelBoundingBox();

@@ -166,13 +166,8 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
             Network.sendToAllPlayers(serverPlayer.level().getServer(), message);
         }
 
-        player.startSleepInBed(pos).ifLeft(problem -> {
-            if (problem.message() != null) {
-                player.sendOverlayMessage(problem.message());
-            }
-        });
-
-        if (player instanceof ServerPlayer serverPlayer) {
+        if (player.startSleeping(pos) && player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.level().updateSleepingPlayerList();
             serverPlayer.setRespawnPosition(new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(player.level().dimension(), pos, player.getYRot(), player.getXRot()), true), true);
         }
     }

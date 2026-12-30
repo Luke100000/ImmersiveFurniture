@@ -14,7 +14,7 @@ import java.util.List;
 @Mixin(DebugScreenOverlay.class)
 public class DebugScreenOverlayMixin {
     @Inject(at = @At("HEAD"), method = "extractLines")
-    protected void immersiveFurniture$extractLines(GuiGraphicsExtractor graphics, List<String> lines, boolean alignLeft, CallbackInfo ci) {
+    protected void immersiveFurniture$extractLines(GuiGraphicsExtractor graphics, List<String> lines, boolean alignLeft, int scaledScreenWidth, CallbackInfo ci) {
         if (!alignLeft) return;
 
         Common.entityRendersLast = Common.entityRenders;

@@ -17,7 +17,7 @@ public class SittingEntityRenderer extends EntityRenderer<SittingEntity, EntityR
     }
 
     @Override
-    public boolean shouldRender(SittingEntity entity, Frustum camera, double camX, double camY, double camZ) {
+    public boolean shouldRender(SittingEntity entity, Frustum camera, double camX, double camY, double camZ, float partialTicks) {
         return false;
     }
 }

@@ -1,5 +1,6 @@
 package net.conczin.immersive_furniture.client.gui;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.gui.widgets.LegacyImageButton;
@@ -257,7 +258,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             // Website
             addButton(leftPos + windowWidth - 104, topPos + windowHeight - 22, 16, 48, 160, "gui.immersive_furniture.website", () -> {
                 try {
-                    Util.getPlatform().openUri(Config.getInstance().immersiveLibraryUrl + "/furniture");
+                    Blaze3D.openUri(java.net.URI.create(Config.getInstance().immersiveLibraryUrl + "/furniture"));
                 } catch (Exception e) {
                     Common.logger.error(e);
                 }
@@ -725,7 +726,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
             super(confirmed -> {
                     }, Component.translatable("gui.immersive_furniture.auth_link.title"),
                     Component.translatable("gui.immersive_furniture.auth_link.message"),
-                    authUrl,
+                    java.net.URI.create(authUrl),
                     CommonComponents.GUI_CANCEL,
                     true);
             this.authUrl = authUrl;
@@ -734,7 +735,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
         @Override
         protected void addButtons(net.minecraft.client.gui.layouts.LinearLayout buttonLayout) {
             buttonLayout.addChild(Button.builder(Component.translatable("chat.link.open"), button -> {
-                Util.getPlatform().openUri(authUrl);
+                Blaze3D.openUri(java.net.URI.create(authUrl));
                 Minecraft.getInstance().gui.setScreen(ArtisansWorkstationLibraryScreen.this);
             }).width(100).build());
             buttonLayout.addChild(Button.builder(Component.translatable("chat.copy"), button -> {

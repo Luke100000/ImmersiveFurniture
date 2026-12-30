@@ -13,6 +13,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.util.Prediction;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -113,7 +114,7 @@ public record CraftRequest(FurnitureData data, boolean shift) implements Immersi
         ItemStack stack = new ItemStack(FURNITURE, count);
         FurnitureItem.setData(stack, data);
         if (!e.getInventory().add(stack)) {
-            e.drop(stack, false);
+            e.drop(stack, false, Prediction.SERVER_ONLY);
         }
     }
 

@@ -1,5 +1,6 @@
 package net.conczin.immersive_furniture.client.gui;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.Utils;
@@ -243,7 +244,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
     private void openHelp() {
         try {
-            Util.getPlatform().openUri("https://github.com/Luke100000/immersiveFurniture/wiki/Help");
+            Blaze3D.openUri(java.net.URI.create("https://github.com/Luke100000/immersiveFurniture/wiki/Help"));
         } catch (Exception e) {
             Common.logger.error(e);
         }

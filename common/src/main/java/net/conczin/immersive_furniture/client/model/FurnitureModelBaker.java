@@ -96,12 +96,16 @@ public class FurnitureModelBaker {
                     uvs = new CuboidFace.UVs(0, 0, 16, 16);
                 }
 
-                BakedQuad.MaterialInfo materialInfo = new BakedQuad.MaterialInfo(
-                        sprite,
-                        layer,
-                        itemRenderType,
+                Transparency transparency = switch (layer) {
+                    case TRANSLUCENT -> Transparency.TRANSLUCENT;
+                    case CUTOUT -> Transparency.TRANSPARENT;
+                    case SOLID -> Transparency.NONE;
+                };
+                BakedQuad.MaterialInfo materialInfo = BakedQuad.MaterialInfo.of(
+                        new Material.Baked(sprite, false),
+                        transparency,
                         CuboidFace.NO_TINT,
-                        element.shade(),
+                        element.shadeDirectionOverride(),
                         element.lightEmission()
                 );
 

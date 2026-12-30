@@ -97,7 +97,7 @@ public class FurnitureModelFactory {
         }
 
         CuboidRotation rotation = ClientModelUtils.toCuboidRotation(element.getRotation());
-        return new CuboidModelElement(from, to, elementFaces, rotation, true, element.emission);
+        return new CuboidModelElement(from, to, elementFaces, rotation, null, element.emission);
     }
 
     private Map<Direction, CuboidFace> getFaces(FurnitureData.Element element, int state) {

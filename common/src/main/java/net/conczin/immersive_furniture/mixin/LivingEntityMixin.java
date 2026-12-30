@@ -6,7 +6,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -30,6 +32,9 @@ public abstract class LivingEntityMixin extends Entity {
     @Shadow
     public abstract boolean isSleeping();
 
+    @Shadow
+    public abstract void setSleepingPos(BlockPos pos);
+
     @Inject(method = "checkBedExists()Z", at = @At("HEAD"), cancellable = true)
     private void immersiveFurniture$checkBedExists(CallbackInfoReturnable<Boolean> cir) {
         Optional<BlockPos> sleepingPos = this.getSleepingPos();
@@ -46,11 +51,26 @@ public abstract class LivingEntityMixin extends Entity {
         }
     }
 
-    @Inject(method = "setPosToBed(Lnet/minecraft/core/BlockPos;)V", at = @At("HEAD"), cancellable = true)
-    private void immersiveFurniture$setPosToBed(BlockPos pos, CallbackInfo ci) {
+    @Inject(method = "startSleeping(Lnet/minecraft/core/BlockPos;)Z", at = @At("HEAD"), cancellable = true)
+    private void immersiveFurniture$startSleeping(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (InteractionManager.isFurnitureBed(this.level(), pos)) {
+            if (this.isPassenger()) {
+                this.stopRiding();
+            }
+            immersiveFurniture$MoveToBed();
+            this.setPose(Pose.SLEEPING);
+            this.setSleepingPos(pos);
+            this.setDeltaMovement(Vec3.ZERO);
+            this.needsSync = true;
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "setPosToBed(Lnet/minecraft/core/BlockPos;)Z", at = @At("HEAD"), cancellable = true)
+    private void immersiveFurniture$setPosToBed(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         if (InteractionManager.isFurnitureBed(this.level(), pos)) {
             immersiveFurniture$MoveToBed();
-            ci.cancel();
+            cir.setReturnValue(true);
         }
     }
 

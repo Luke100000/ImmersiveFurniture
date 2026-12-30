@@ -39,7 +39,7 @@ public interface Blocks {
                 .strength(2.5f)
                 .noLootTable()
                 .sound(SoundType.WOOD)
-                .pushReaction(PushReaction.BLOCK)
+                .pushReaction(PushReaction.IMMOVEABLE)
                 .noOcclusion()
                 .dynamicShape()
                 .forceSolidOn();

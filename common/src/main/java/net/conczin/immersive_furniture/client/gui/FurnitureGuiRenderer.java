@@ -1,13 +1,13 @@
 package net.conczin.immersive_furniture.client.gui;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import net.conczin.immersive_furniture.client.Utils;
 import net.conczin.immersive_furniture.client.gui.PreviewLighting.Lights;
 import net.conczin.immersive_furniture.client.model.ClientModelUtils;
@@ -129,7 +129,7 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
         poseStack.pushPose();
         // Cancel PictureInPictureRenderer.prepare()'s Z-flip so depth and face winding match 1.21.1
         poseStack.scale(1.0f, 1.0f, -1.0f);
-        poseStack.mulPose(new Quaternionf().rotateX(state.pitch()).rotateY(state.yaw()));
+        poseStack.rotate(new Quaternionf().rotateX(state.pitch()).rotateY(state.yaw()));
         poseStack.scale(1.0f, -1.0f, 1.0f);
         poseStack.translate(-state.pivotOffset().x, -state.pivotOffset().y, -state.pivotOffset().z);
 
@@ -162,7 +162,7 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
             submitCheckerPlane(poseStack, collector, data.size.x, data.size.z);
             if (state.backwardsCheckerPlane()) {
                 poseStack.pushPose();
-                poseStack.mulPose(new Quaternionf().rotateX((float) Math.PI / 2));
+                poseStack.rotate(new Quaternionf().rotateX((float) Math.PI / 2));
                 poseStack.translate(0, data.size.z, 0);
                 poseStack.scale(1, 1, -1);
                 submitCheckerPlane(poseStack, collector, data.size.x, data.size.y);
