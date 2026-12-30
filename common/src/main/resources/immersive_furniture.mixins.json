@@ -9,6 +9,7 @@
   "mixins": ["ItemStackMixin", "LevelChunkMixin", "LivingEntityMixin"],
   "client": [
     "client.BlockStateModelSetMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin",
+    "client.GameRendererAccessor",
     "client.GuiGraphicsExtractorMixin",
     "client.LevelRendererMixin", "client.LivingEntityRendererMixin", "client.LivingEntityRenderStateMixin", "client.MinecraftMixin",
     "client.MultiPlayerGameModeMixin", "client.ScreenMixin", "client.SpecialModelRenderersAccessor",
