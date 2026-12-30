@@ -87,6 +87,9 @@ public class FurnitureBlockEntityRenderer<T extends FurnitureBlockEntity> implem
         int slot = 0;
         for (FurnitureData.Element element : state.data.elements) {
             if (element.type == FurnitureData.ElementType.SPRITE && element.sprite.item && element.isMasked(activeState)) {
+                if (slot >= blockEntity.getItems().size()) {
+                    break;
+                }
                 ItemStack itemStack = blockEntity.getItem(slot);
                 if (!itemStack.isEmpty()) {
                     ItemStackRenderState itemState = new ItemStackRenderState();
