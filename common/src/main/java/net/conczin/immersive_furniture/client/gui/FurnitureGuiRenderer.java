@@ -18,12 +18,15 @@ import net.conczin.immersive_furniture.client.model.TransparencyManager;
 import net.conczin.immersive_furniture.client.renderer.FurnitureBlockEntityRenderer;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.data.ModelUtils;
+import net.conczin.immersive_furniture.mixin.client.GameRendererAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
@@ -101,6 +104,19 @@ public class FurnitureGuiRenderer extends PictureInPictureRenderer<FurnitureGuiR
     @Override
     protected String getTextureLabel() {
         return "immersive_furniture";
+    }
+
+    @Override
+    public void prepare(FurnitureGuiRenderState state, GuiRenderState guiRenderState, FeatureRenderDispatcher featureRenderDispatcher, int guiScale) {
+        // GUI rendering binds a white UI lightmap, so sample the level lightmap to keep preview light levels working
+        GameRendererAccessor gameRenderer = (GameRendererAccessor) Minecraft.getInstance().gameRenderer;
+        boolean useUiLightmap = gameRenderer.immersiveFurniture$useUiLightmap();
+        gameRenderer.immersiveFurniture$setUseUiLightmap(false);
+        try {
+            super.prepare(state, guiRenderState, featureRenderDispatcher, guiScale);
+        } finally {
+            gameRenderer.immersiveFurniture$setUseUiLightmap(useUiLightmap);
+        }
     }
 
     @Override
