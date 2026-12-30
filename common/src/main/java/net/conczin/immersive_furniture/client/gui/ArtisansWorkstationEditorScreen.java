@@ -33,7 +33,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     public static final int TOOLS_WIDTH = 100;
 
     private static final float MODEL_DEPTH = 1024.0f;
-    private static final float CAMERA_DISTANCE = 5.0f;
+    static final float CAMERA_DISTANCE = 5.0f;
 
     float camYaw = (float) Math.toRadians(-145.0);
     float camPitch = (float) (-Math.PI / 4);
@@ -655,12 +655,14 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
 
         float centerX = (x0 + x1) / 2.0f;
         float centerY = (y0 + y1) / 2.0f;
-        projection = new Matrix4f()
+        Matrix4f perspective = Utils.perspective(centerX, centerY, 0.0f, size * CAMERA_DISTANCE);
+        Matrix4f model = new Matrix4f()
                 .translate(centerX, centerY, 0.0f)
-                .scale(size, size, -size)
+                .scale(size, size, size)
                 .rotate(new Quaternionf().rotateX(pitch).rotateY(yaw))
                 .scale(1.0f, -1.0f, 1.0f)
                 .translate(-pivotOffset.x, -pivotOffset.y, -pivotOffset.z);
+        projection = perspective.mul(model, new Matrix4f());
 
         // Perform a proper raycast to get the hovered element
         List<HoverResult> results = new LinkedList<>();

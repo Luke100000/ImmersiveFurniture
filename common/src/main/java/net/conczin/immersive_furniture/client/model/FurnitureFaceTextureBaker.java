@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.cuboid.CuboidFace;
 import com.mojang.math.Quadrant;
 import net.minecraft.core.Direction;
+import net.minecraft.util.ARGB;
 import org.joml.Quaternionf;
 import org.joml.Vector2i;
 import org.joml.Vector3f;
@@ -98,12 +99,14 @@ final class FurnitureFaceTextureBaker {
         for (int x = 0; x < dimensions.x; x++) {
             for (int y = 0; y < dimensions.y; y++) {
                 int index = x + y * dimensions.x;
-                int color = useBaked
-                        ? baked[index]
-                        : shadePixel(element, direction, dimensions, x, y, rotation, center, lightEffect,
-                        aoSampler, position);
-                baked[index] = color;
-                pixels.setPixel(quad.x() + x, quad.y() + y, color);
+                if (useBaked) {
+                    pixels.setPixelABGR(quad.x() + x, quad.y() + y, baked[index]);
+                } else {
+                    int argb = shadePixel(element, direction, dimensions, x, y, rotation, center, lightEffect,
+                            aoSampler, position);
+                    baked[index] = ARGB.toABGR(argb);
+                    pixels.setPixel(quad.x() + x, quad.y() + y, argb);
+                }
             }
         }
 

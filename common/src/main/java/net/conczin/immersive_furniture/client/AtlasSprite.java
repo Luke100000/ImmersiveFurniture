@@ -59,6 +59,8 @@ public class AtlasSprite {
 
         // Upload via Blaze3D CommandEncoder (works on both OpenGL and Vulkan backends)
         GpuTexture destination = atlas.getTexture();
+        int destX = Math.round(sprite.getU0() * destination.getWidth(0));
+        int destY = Math.round(sprite.getV0() * destination.getHeight(0));
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         for (int i = 0; i < content.length; ++i) {
             encoder.writeToTexture(
@@ -66,8 +68,8 @@ public class AtlasSprite {
                     content[i],
                     i,
                     0,
-                    sprite.getX() >> i,
-                    sprite.getY() >> i,
+                    destX >> i,
+                    destY >> i,
                     contents.width() >> i,
                     contents.height() >> i,
                     0,

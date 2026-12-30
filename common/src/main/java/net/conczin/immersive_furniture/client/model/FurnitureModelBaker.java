@@ -100,7 +100,7 @@ public class FurnitureModelBaker {
                         sprite,
                         layer,
                         itemRenderType,
-                        face.tintIndex(),
+                        CuboidFace.NO_TINT,
                         element.shade(),
                         element.lightEmission()
                 );
