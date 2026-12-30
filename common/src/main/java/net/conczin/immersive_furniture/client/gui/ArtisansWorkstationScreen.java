@@ -1,5 +1,8 @@
 package net.conczin.immersive_furniture.client.gui;
 
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.conczin.immersive_furniture.Client;
 import net.conczin.immersive_furniture.Common;
@@ -140,14 +143,23 @@ public abstract class ArtisansWorkstationScreen extends Screen {
 
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 100.0);
-        graphics.pose().mulPoseMatrix(new Matrix4f().scaling(scale));
+        graphics.pose().scale(scale, scale, scale);
         graphics.pose().mulPose(new Quaternionf().rotateX(pitch).rotateY(yaw));
-        graphics.pose().mulPoseMatrix(new Matrix4f().scaling(1, -1, 1));
+        mirrorY(graphics.pose());
         Vec3 center = bounds.getCenter();
         graphics.pose().translate(-center.x / 16.0f, -center.y / 16.0f, -center.z / 16.0f);
+        PreviewLighting.Lights lights = PreviewLighting.gallery(pitch);
+        RenderSystem.setShaderLights(lights.light0(), lights.light1());
         renderModel(graphics, data, yaw, pitch, false);
+        Lighting.setupFor3DItems();
         renderFloorGrid(graphics, bounds, scale);
         graphics.pose().popPose();
+    }
+
+    // 1.20.1's PoseStack.scale computes invalid normals for reflections, so mirror pose and normal explicitly
+    static void mirrorY(PoseStack poseStack) {
+        poseStack.last().pose().mul(new Matrix4f().scaling(1, -1, 1));
+        poseStack.last().normal().scale(1, -1, 1);
     }
 
     private static final float GRID_MARGIN = 0.25f;

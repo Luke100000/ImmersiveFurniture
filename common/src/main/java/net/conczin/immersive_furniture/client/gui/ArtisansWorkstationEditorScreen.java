@@ -630,12 +630,13 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     protected void drawModel(GuiGraphics graphics, FurnitureData data, int x, int y, float size, float yaw, float pitch, int mouseX, int mouseY) {
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, MODEL_DEPTH);
-        graphics.pose().mulPoseMatrix(new Matrix4f().scaling(size));
+        graphics.pose().scale(size, size, size);
         graphics.pose().mulPose(new Quaternionf().rotateX(pitch).rotateY(yaw));
-        graphics.pose().mulPoseMatrix(new Matrix4f().scaling(1, -1, 1));
+        mirrorY(graphics.pose());
         graphics.pose().translate(-data.size.x / 2.0f - camOffset.x, -data.size.y / 2.0f - camOffset.y, -data.size.z / 2.0f - camOffset.z);
 
-        Lighting.setupLevel(new Matrix4f().rotateX(pitch).rotateY(yaw));
+        PreviewLighting.Lights lights = PreviewLighting.editor(yaw, pitch);
+        RenderSystem.setShaderLights(lights.light0(), lights.light1());
 
         // Goes on the model view stack, the GUI pose would lose the perspective
         Matrix4f perspective = Utils.perspective(x, y, MODEL_DEPTH, size * CAMERA_DISTANCE);
