@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.Utils;
 import net.conczin.immersive_furniture.client.gui.components.*;
@@ -631,12 +630,13 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
     protected void drawModel(GuiGraphics graphics, FurnitureData data, int x, int y, float size, float yaw, float pitch, int mouseX, int mouseY) {
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, MODEL_DEPTH);
-        graphics.pose().last().pose().mul(new Matrix4f().scaling(size));
+        graphics.pose().scale(size, size, size);
         graphics.pose().mulPose(new Quaternionf().rotateX(pitch).rotateY(yaw));
-        graphics.pose().last().pose().mul(new Matrix4f().scaling(1, -1, 1));
+        graphics.pose().scale(1, -1, 1);
         graphics.pose().translate(-data.size.x / 2.0f - camOffset.x, -data.size.y / 2.0f - camOffset.y, -data.size.z / 2.0f - camOffset.z);
 
-        Lighting.setupForEntityInInventory(Axis.XP.rotationDegrees(180));
+        PreviewLighting.Lights lights = PreviewLighting.editor(yaw, pitch);
+        RenderSystem.setShaderLights(lights.light0(), lights.light1());
 
         // Goes on the model view stack, the GUI pose would lose the perspective
         Matrix4f perspective = Utils.perspective(x, y, MODEL_DEPTH, size * CAMERA_DISTANCE);

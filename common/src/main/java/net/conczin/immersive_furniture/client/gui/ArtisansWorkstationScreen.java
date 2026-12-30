@@ -3,7 +3,6 @@ package net.conczin.immersive_furniture.client.gui;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.conczin.immersive_furniture.Client;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.client.PreviewParticleEngine;
@@ -31,7 +30,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -144,15 +142,16 @@ public abstract class ArtisansWorkstationScreen extends Screen {
 
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 100.0);
-        graphics.pose().last().pose().mul(new Matrix4f().scaling(scale));
+        graphics.pose().scale(scale, scale, scale);
         graphics.pose().mulPose(new Quaternionf().rotateX(pitch).rotateY(yaw));
-        graphics.pose().last().pose().mul(new Matrix4f().scaling(1, -1, 1));
+        graphics.pose().scale(1, -1, 1);
         Vec3 center = bounds.getCenter();
         graphics.pose().translate(-center.x / 16.0f, -center.y / 16.0f, -center.z / 16.0f);
-        Lighting.setupForEntityInInventory(Axis.XP.rotationDegrees(180));
+        PreviewLighting.Lights lights = PreviewLighting.gallery(pitch);
+        RenderSystem.setShaderLights(lights.light0(), lights.light1());
         renderModel(graphics, data, yaw, pitch, false);
-        renderFloorGrid(graphics, bounds, scale);
         Lighting.setupFor3DItems();
+        renderFloorGrid(graphics, bounds, scale);
         graphics.pose().popPose();
     }
 
