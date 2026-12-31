@@ -9,9 +9,10 @@
   },
   "mixins": ["ItemStackMixin", "LevelChunkMixin", "LivingEntityMixin"],
   "client": [
-    "client.BlockElementRotationMixin", "client.BlockModelShaperMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin", "client.FaceBakeryMixin",
-    "client.ItemModelShaperMixin", "client.ItemRendererMixin", "client.LevelRendererMixin",
-    "client.LivingEntityRendererMixin", "client.MinecraftMixin", "client.MultiPlayerGameModeMixin",
-    "client.ScreenMixin", "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
+    "client.BlockElementRotationMixin", "client.BlockModelShaperMixin", "client.CameraMixin",
+    "client.DebugScreenOverlayMixin", "client.FaceBakeryMixin", "client.ItemModelShaperMixin",
+    "client.ItemRendererMixin", "client.LivingEntityRendererMixin", "client.MinecraftMixin",
+    "client.MultiPlayerGameModeMixin", "client.ScreenMixin", "client.SpriteContentsAccessor",
+    "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
   ]
 }

@@ -1,11 +1,19 @@
 package net.conczin.immersive_furniture.forge;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.conczin.immersive_furniture.Client;
 import net.conczin.immersive_furniture.Common;
+import net.conczin.immersive_furniture.client.renderer.FurnitureOutlineRenderer;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderHighlightEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -50,6 +58,24 @@ public class ClientForgeBusEvents {
                     Client.dependencyWarn(mc.player, "packetfixer");
                 }
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockHighlight(RenderHighlightEvent.Block event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        BlockPos pos = event.getTarget().getBlockPos();
+        if (level == null) return;
+
+        // Forge fires this before vanilla decides whether there is anything to outline
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !level.getWorldBorder().isWithinBounds(pos)) return;
+
+        Vec3 camera = event.getCamera().getPosition();
+        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.lines());
+        if (FurnitureOutlineRenderer.render(event.getPoseStack(), consumer, event.getCamera().getEntity(), pos, state,
+                camera.x, camera.y, camera.z)) {
+            event.setCanceled(true);
         }
     }
 

@@ -12,6 +12,7 @@
 * Fixed logging out of the library requiring a restart
 * Fixed repeating textures drifting
 * Fixed shift scrolling through elements only going one way
+* Block outlines now use loader events for better mod compatibility
 
 # 0.6.0
 
