@@ -17,6 +17,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
 import net.minecraftforge.network.NetworkDirection;
@@ -79,6 +80,9 @@ public final class CommonForge {
     }
 
     static {
+        Common.loader = "forge";
+        Common.modVersion = ModList.get().getModFileById(Common.MOD_ID).versionString();
+
         Network.register(new ForgeRegistrar());
         Network.registerSender((payload, player) -> INSTANCE.sendTo(payload, player.connection.connection, NetworkDirection.PLAY_TO_CLIENT));
         Network.registerClientSender(INSTANCE::sendToServer);

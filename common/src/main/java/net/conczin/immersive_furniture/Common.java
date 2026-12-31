@@ -11,6 +11,9 @@ import java.util.concurrent.Executors;
 public final class Common {
     public static final String MOD_ID = "immersive_furniture";
 
+    public static String modVersion = "unknown";
+    public static String loader = "unknown";
+
     public static final Executor EXECUTOR =
             Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r);

@@ -1,3 +1,7 @@
+# 0.6.1
+
+* Set UserAgent and tell the library what mod version was used for upload
+
 # 0.6.0
 
 * Seats and beds now cost a bit more

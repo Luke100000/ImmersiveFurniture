@@ -72,6 +72,10 @@ public final class CommonFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Common.loader = "fabric";
+        Common.modVersion = FabricLoader.getInstance().getModContainer(Common.MOD_ID).orElseThrow()
+                .getMetadata().getVersion().getFriendlyString();
+
         registerHelper(BuiltInRegistries.ITEM, Items::registerItems);
         registerHelper(BuiltInRegistries.BLOCK, Blocks::registerBlocks);
         registerHelper(BuiltInRegistries.SOUND_EVENT, Sounds::registerSounds);
