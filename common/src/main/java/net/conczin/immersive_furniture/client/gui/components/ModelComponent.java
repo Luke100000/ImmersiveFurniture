@@ -83,7 +83,7 @@ public class ModelComponent extends ScreenComponent {
             addButton(x + spacing * 2, y + 29, 16, 128, 160, "gui.immersive_furniture.move_furniture_north", () -> moveFurniture(0, 0, -1.0f));
 
             int dimY = topPos + 45;
-            int maxDimension = 4;
+            int maxDimension = FurnitureData.MAX_SIZE;
 
             // X dimension
             addButton(x, dimY, 16, 96, 160, "", () -> screen.data.size.x = Math.min(maxDimension, screen.data.size.x + 1));

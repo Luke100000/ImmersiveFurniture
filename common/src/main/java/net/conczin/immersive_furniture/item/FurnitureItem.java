@@ -214,6 +214,8 @@ public class FurnitureItem extends BlockItem {
         int identifier = -1;
         ItemStack stack = context.getItemInHand();
         FurnitureData data = FurnitureItem.getData(stack);
+        if (!data.isWithinLimits()) return null;
+
         if (!data.requiresBlockEntity() && context.getLevel() instanceof ServerLevel level) {
             int from = data.lightLevel > 0 ? LightFurnitureBlock.IDENTIFIER_OFFSET : 0;
             int size = data.lightLevel > 0 ? LightFurnitureBlock.IDENTIFIER_COUNT : FurnitureBlock.IDENTIFIER_COUNT;

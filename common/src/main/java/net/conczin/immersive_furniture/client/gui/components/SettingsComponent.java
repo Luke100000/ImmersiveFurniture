@@ -99,12 +99,12 @@ public class SettingsComponent extends ScreenComponent {
         screen.addRenderableWidget(tagsBox);
 
         // Light level
-        BoundedIntSliderButton lightLevelSlider = new BoundedIntSliderButton(leftPos + 6, topPos + 76, width - 12, 20, "gui.immersive_furniture.light_level", screen.data.lightLevel, 0, 15);
+        BoundedIntSliderButton lightLevelSlider = new BoundedIntSliderButton(leftPos + 6, topPos + 76, width - 12, 20, "gui.immersive_furniture.light_level", screen.data.lightLevel, 0, FurnitureData.MAX_LIGHT_LEVEL);
         lightLevelSlider.setCallback(c -> screen.data.lightLevel = c);
         screen.addRenderableWidget(lightLevelSlider);
 
         // Inventory space
-        BoundedIntSliderButton inventorySlider = new BoundedIntSliderButton(leftPos + 6, topPos + 98, width - 12, 20, "gui.immersive_furniture.inventory", screen.data.inventorySize, 0, 6);
+        BoundedIntSliderButton inventorySlider = new BoundedIntSliderButton(leftPos + 6, topPos + 98, width - 12, 20, "gui.immersive_furniture.inventory", screen.data.inventorySize, 0, FurnitureData.MAX_INVENTORY_ROWS);
         inventorySlider.setCallback(c -> screen.data.inventorySize = c);
         screen.addRenderableWidget(inventorySlider);
 
