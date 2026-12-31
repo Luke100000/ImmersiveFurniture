@@ -8,6 +8,7 @@
 * Fixed furniture beds setting the spawn where beds don't work
 * Fixed large furniture not being waterlogged
 * Fixed recycling creating oversized stacks which got lost
+* Fixed the config being reset on updates
 
 # 0.6.0
 
