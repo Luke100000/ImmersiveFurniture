@@ -3,6 +3,7 @@
 * Set UserAgent and tell the library what mod version was used for upload
 * Fixed crashes and exploits from invalid furniture data
 * Fixed the mallet ignoring protection mods
+* Fixed other players not seeing sleeping poses
 
 # 0.6.0
 

@@ -71,6 +71,9 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
                     hit.getLocation().z - pos.getZ() - subOffset.z
             );
             FurnitureData.PoseOffset offset = data.getClosestPose(click, state.getValue(FACING));
+            if (offset != null && offset.pose() == Pose.SLEEPING) {
+                offset = shift(offset, subOffset);
+            }
 
             // Interact with the pose
             boolean consume = false;
@@ -136,23 +139,16 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
         }
     }
 
+    private static FurnitureData.PoseOffset shift(FurnitureData.PoseOffset offset, Vec3 by) {
+        Vector3f shifted = new Vector3f(offset.offset()).add((float) by.x, (float) by.y, (float) by.z);
+        return new FurnitureData.PoseOffset(shifted, offset.pose(), offset.rotation());
+    }
+
     private static void startSleeping(BlockPos pos, Player player, FurnitureData.PoseOffset offset) {
         if (player.level().isClientSide) return;
 
-        // Get sub-offset from block entity and apply it to the pose offset
-        FurnitureData.PoseOffset adjustedOffset = offset;
-        Vec3 subOffset = getSubOffset(player.level(), pos);
-        if (subOffset != Vec3.ZERO) {
-            Vector3f newOffset = new Vector3f(
-                    offset.offset().x + (float) subOffset.x,
-                    offset.offset().y + (float) subOffset.y,
-                    offset.offset().z + (float) subOffset.z
-            );
-            adjustedOffset = new FurnitureData.PoseOffset(newOffset, offset.pose(), offset.rotation());
-        }
-
         if (player instanceof ServerPlayer serverPlayer) {
-            PoseOffsetMessage message = new PoseOffsetMessage(pos, adjustedOffset, serverPlayer);
+            PoseOffsetMessage message = new PoseOffsetMessage(pos, offset, serverPlayer);
             Network.sendToAllPlayers(serverPlayer.serverLevel().getServer(), message);
         }
 

@@ -2,7 +2,7 @@ package net.conczin.immersive_furniture.fabric;
 
 import io.netty.buffer.Unpooled;
 import net.conczin.immersive_furniture.Common;
-import net.conczin.immersive_furniture.recipe.Recipes;
+import net.conczin.immersive_furniture.InteractionManager;
 import net.conczin.immersive_furniture.Sounds;
 import net.conczin.immersive_furniture.block.Blocks;
 import net.conczin.immersive_furniture.block.entity.BlockEntityTypes;
@@ -12,12 +12,14 @@ import net.conczin.immersive_furniture.entity.Entities;
 import net.conczin.immersive_furniture.item.Items;
 import net.conczin.immersive_furniture.network.ImmersivePayload;
 import net.conczin.immersive_furniture.network.Network;
+import net.conczin.immersive_furniture.recipe.Recipes;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
@@ -25,6 +27,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.TickTask;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -103,6 +106,12 @@ public final class CommonFabric implements ModInitializer {
 
         Common.leftClickCheck = (player, pos, face) -> AttackBlockCallback.EVENT.invoker()
                 .interact(player, player.level(), InteractionHand.MAIN_HAND, pos, face) == InteractionResult.PASS;
+
+        // Fabric fires this before the client is sent the entity, so the pose has to follow later
+        EntityTrackingEvents.START_TRACKING.register((entity, player) -> player.server.tell(new TickTask(
+                player.server.getTickCount(),
+                () -> InteractionManager.INSTANCE.sendPose(entity, player)
+        )));
 
         ServerPlayConnectionEvents.JOIN.register((player, handler, sender) ->
                 ServerFurnitureRegistry.syncWithPlayer(player.player));
