@@ -160,7 +160,10 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
             }
         });
 
-        if (player instanceof ServerPlayer serverPlayer) {
+        // Vanilla only sets a spawn where the bed is usable, but ignores it on anything but beds unless forced
+        if (player instanceof ServerPlayer serverPlayer
+            && pos.equals(serverPlayer.getRespawnPosition())
+            && player.level().dimension() == serverPlayer.getRespawnDimension()) {
             serverPlayer.setRespawnPosition(player.level().dimension(), pos, player.getYRot(), true, true);
         }
     }
