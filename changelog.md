@@ -4,6 +4,7 @@
 * Fixed crashes and exploits from invalid furniture data
 * Fixed the mallet ignoring protection mods
 * Fixed other players not seeing sleeping poses
+* Fixed furniture not dropping from explosions
 
 # 0.6.0
 

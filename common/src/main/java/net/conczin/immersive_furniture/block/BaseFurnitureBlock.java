@@ -2,6 +2,7 @@ package net.conczin.immersive_furniture.block;
 
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.InteractionManager;
+import net.conczin.immersive_furniture.block.entity.FurnitureBlockEntity;
 import net.conczin.immersive_furniture.block.entity.FurnitureOffsetHolder;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -255,8 +257,11 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
     @Override
     public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+        return createStack(getData(state, level, pos));
+    }
+
+    private ItemStack createStack(FurnitureData data) {
         ItemStack itemStack = new ItemStack(asItem());
-        FurnitureData data = getData(state, level, pos);
         if (data != null) {
             FurnitureItem.setData(itemStack, data);
         }
@@ -276,7 +281,11 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
     @Override
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        return List.of();
+        // The block is usually gone by now, so its block entity has to come from the loot context
+        FurnitureData data = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof FurnitureBlockEntity blockEntity
+                ? blockEntity.getData()
+                : getData(state, params.getLevel(), BlockPos.containing(params.getParameter(LootContextParams.ORIGIN)));
+        return List.of(createStack(data));
     }
 
     @Override
@@ -306,12 +315,6 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
                 // Unmount all entities sitting on the furniture
                 AABB aabb = new AABB(pos, pos.offset(data.size.x, data.size.y, data.size.z)).inflate(1.0f);
                 level.getEntitiesOfClass(SittingEntity.class, aabb).forEach(Entity::ejectPassengers);
-            }
-
-            if (!player.isCreative()) {
-                // Drop the furniture item with data
-                ItemStack itemStack = getCloneItemStack(level, pos, state);
-                Block.popResource(level, pos, itemStack);
             }
         }
 
