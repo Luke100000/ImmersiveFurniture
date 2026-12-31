@@ -7,6 +7,7 @@
 * Fixed furniture not dropping from explosions
 * Fixed furniture beds setting the spawn where beds don't work
 * Fixed large furniture not being waterlogged
+* Fixed recycling creating oversized stacks which got lost
 
 # 0.6.0
 
