@@ -11,6 +11,7 @@
 * Fixed the config being reset on updates
 * Fixed logging out of the library requiring a restart
 * Fixed repeating textures drifting
+* Fixed shift scrolling through elements only going one way
 
 # 0.6.0
 
