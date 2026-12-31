@@ -6,6 +6,7 @@
 * Fixed other players not seeing sleeping poses
 * Fixed furniture not dropping from explosions
 * Fixed furniture beds setting the spawn where beds don't work
+* Fixed large furniture not being waterlogged
 
 # 0.6.0
 
