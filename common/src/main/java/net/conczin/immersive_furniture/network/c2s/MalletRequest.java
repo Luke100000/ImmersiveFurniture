@@ -1,5 +1,6 @@
 package net.conczin.immersive_furniture.network.c2s;
 
+import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.item.Items;
 import net.conczin.immersive_furniture.item.MalletItem;
 import net.conczin.immersive_furniture.network.ImmersivePayload;
@@ -31,6 +32,7 @@ public record MalletRequest(BlockPos pos, Direction face) implements ImmersivePa
         if (!player.level().mayInteract(player, pos) || !MalletItem.isFurniture(player.level().getBlockState(pos))) {
             return;
         }
+        if (!Common.leftClickCheck.isAllowed(player, pos, face)) return;
 
         MalletItem.nudge(player.level(), pos, face.getOpposite());
     }

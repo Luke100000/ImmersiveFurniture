@@ -16,6 +16,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -24,6 +25,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.storage.LevelResource;
@@ -97,6 +100,9 @@ public final class CommonFabric implements ModInitializer {
             payload.encode(buf);
             ClientPlayNetworking.send(fabricRegistrar.getMessageIdentifier(payload), buf);
         });
+
+        Common.leftClickCheck = (player, pos, face) -> AttackBlockCallback.EVENT.invoker()
+                .interact(player, player.level(), InteractionHand.MAIN_HAND, pos, face) == InteractionResult.PASS;
 
         ServerPlayConnectionEvents.JOIN.register((player, handler, sender) ->
                 ServerFurnitureRegistry.syncWithPlayer(player.player));

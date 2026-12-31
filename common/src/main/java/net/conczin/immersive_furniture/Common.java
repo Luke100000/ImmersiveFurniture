@@ -1,7 +1,10 @@
 package net.conczin.immersive_furniture;
 
 import net.conczin.immersive_furniture.network.ClientHandler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -25,6 +28,9 @@ public final class Common {
     public static ClientHandler clientHandler = new ClientHandler() {
     };
 
+    // Protection mods veto through the loader's left-click event, which the mallet's own packet would skip
+    public static LeftClickCheck leftClickCheck = (player, pos, face) -> true;
+
     public static Logger logger = LogManager.getLogger(MOD_ID);
 
     public static int delayedRendersChecks = 0;
@@ -36,6 +42,10 @@ public final class Common {
 
     public static ResourceLocation locate(String path) {
         return new ResourceLocation(MOD_ID, path);
+    }
+
+    public interface LeftClickCheck {
+        boolean isAllowed(ServerPlayer player, BlockPos pos, Direction face);
     }
 
     public interface RegisterHelper<T> {

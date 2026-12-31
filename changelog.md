@@ -2,6 +2,7 @@
 
 * Set UserAgent and tell the library what mod version was used for upload
 * Fixed crashes and exploits from invalid furniture data
+* Fixed the mallet ignoring protection mods
 
 # 0.6.0
 
