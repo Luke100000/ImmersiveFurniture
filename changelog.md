@@ -9,6 +9,7 @@
 * Fixed large furniture not being waterlogged
 * Fixed recycling creating oversized stacks which got lost
 * Fixed the config being reset on updates
+* Fixed logging out of the library requiring a restart
 
 # 0.6.0
 
