@@ -16,6 +16,7 @@
 * Minor code cleanup
 * Fixed the third person camera zooming into sleeping players
 * Fixed blocks being placed when clicking parts of large furniture
+* Atlas chat links now use client commands for better mod compatibility
 
 # 0.6.0
 

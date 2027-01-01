@@ -1,5 +1,8 @@
 package net.conczin.immersive_furniture;
 
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.conczin.immersive_furniture.client.DelayedFurnitureRenderer;
 import net.conczin.immersive_furniture.client.AtlasSprite;
 import net.conczin.immersive_furniture.client.model.DynamicAtlas;
@@ -18,8 +21,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 
 public class Client {
-    public static final String ATLAS_REFRESH_COMMAND = "/immersive_furniture_refresh_atlas";
-    public static final String ATLAS_INCREASE_COMMAND = "/immersive_furniture_increase_atlas";
+    private static final String ATLAS_REFRESH_COMMAND = "immersive_furniture_refresh_atlas";
+    private static final String ATLAS_INCREASE_COMMAND = "immersive_furniture_increase_atlas";
 
     private static boolean atlasRefreshPromptShown;
 
@@ -51,6 +54,18 @@ public class Client {
         atlasRefreshPromptShown = false;
     }
 
+    public static <S> void registerCommands(CommandDispatcher<S> dispatcher) {
+        registerCommand(dispatcher, ATLAS_REFRESH_COMMAND, Client::refreshAtlas);
+        registerCommand(dispatcher, ATLAS_INCREASE_COMMAND, Client::increaseAtlasSize);
+    }
+
+    private static <S> void registerCommand(CommandDispatcher<S> dispatcher, String name, Runnable action) {
+        dispatcher.register(LiteralArgumentBuilder.<S>literal(name).executes(context -> {
+            action.run();
+            return Command.SINGLE_SUCCESS;
+        }));
+    }
+
     public static void tick() {
         AtlasSprite.syncBakedAtlas();
         DelayedFurnitureRenderer.INSTANCE.tick();
@@ -77,7 +92,7 @@ public class Client {
                 .withStyle(style -> style
                         .withColor(ChatFormatting.AQUA)
                         .withUnderlined(true)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + command))
                         .withHoverEvent(new HoverEvent(
                                 HoverEvent.Action.SHOW_TEXT,
                                 Component.translatable(translationKey + ".tooltip")

@@ -13,6 +13,6 @@
     "client.ItemModelShaperMixin", "client.ItemRendererMixin",
     "client.LivingEntityRendererMixin", "client.MinecraftMixin", "client.MultiPlayerGameModeMixin",
     "client.SableFurnitureOutlineMixin",
-    "client.ScreenMixin", "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
+    "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
   ]
 }

@@ -14,6 +14,7 @@ import net.conczin.immersive_furniture.fabric.client.FabricFurnitureBakedModelWr
 import net.conczin.immersive_furniture.network.Network;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -81,6 +82,8 @@ public final class ClientFabric implements ClientModInitializer {
                 FurnitureDataManager.setWorldRoot();
             }
         });
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> Client.registerCommands(dispatcher));
 
         WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> !FurnitureOutlineRenderer.render(
                 context.matrixStack(), outline.vertexConsumer(), outline.entity(), outline.blockPos(), outline.blockState(),
