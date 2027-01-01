@@ -45,7 +45,11 @@ public final class FurnitureOutlineRenderer {
             submit(poseStack, submitNodeCollector, RenderTypes.secondaryBlockOutline(), state.pos(), camera, 7.0F);
         }
         float lineWidth = minecraft.gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
-        submit(poseStack, submitNodeCollector, RenderTypes.lines(), state.pos(), camera, lineWidth);
+        // Only these blend the outline colour, same choice as vanilla
+        RenderType lines = minecraft.gameRenderer.useImprovedTransparency()
+                ? RenderTypes.linesTranslucentNoDepthWrite()
+                : RenderTypes.linesTranslucent();
+        submit(poseStack, submitNodeCollector, lines, state.pos(), camera, lineWidth);
         return true;
     }
 
