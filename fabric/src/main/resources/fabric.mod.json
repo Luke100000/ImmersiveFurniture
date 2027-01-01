@@ -23,6 +23,7 @@
       "net.conczin.immersive_furniture.fabric.ClientFabric"
     ]
   },
+  "accessWidener": "${mod_id}.accessWidener",
   "mixins": [
     "${mod_id}.mixins.json",
     "${mod_id}.fabric.mixins.json"

@@ -3,7 +3,10 @@ package net.conczin.immersive_furniture;
 import net.conczin.immersive_furniture.block.BaseFurnitureBlock;
 import net.conczin.immersive_furniture.block.FurnitureProxyBlock;
 import net.conczin.immersive_furniture.data.FurnitureData;
+import net.conczin.immersive_furniture.network.Network;
+import net.conczin.immersive_furniture.network.s2c.PoseOffsetMessage;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -40,11 +43,21 @@ public class InteractionManager {
             Level level = entity.level();
             if (isFurnitureBed(level, interaction.pos())) {
                 return interaction;
-            } else {
+            } else if (level.isLoaded(interaction.pos())) {
+                // A pose can reach a client before the chunk with its furniture does
                 clearInteraction(entity);
             }
         }
         return null;
+    }
+
+    public void sendPose(Entity entity, ServerPlayer watcher) {
+        if (entity instanceof LivingEntity sleeper && sleeper.isSleeping()) {
+            Interaction interaction = getInteraction(sleeper);
+            if (interaction != null) {
+                Network.sendToPlayer(new PoseOffsetMessage(interaction.pos(), interaction.offset(), sleeper), watcher);
+            }
+        }
     }
 
     public static boolean isFurnitureBed(Level level, BlockPos pos) {

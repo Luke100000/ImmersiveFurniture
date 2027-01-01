@@ -9,6 +9,11 @@ import net.conczin.immersive_furniture.item.FurnitureItem;
 import net.conczin.immersive_furniture.utils.SubBlockGrid;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -25,24 +30,70 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 
 public final class FurnitureOutlineRenderer {
-    public static boolean renderPlacementPreview(PoseStack poseStack, VertexConsumer consumer, Entity entity, BlockHitResult blockHitResult,
-                                                 double camX, double camY, double camZ, float lineWidth) {
-        if (!(entity instanceof Player player)) {
+    public static boolean render(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, LevelRenderState levelRenderState) {
+        Minecraft minecraft = Minecraft.getInstance();
+        BlockOutlineRenderState state = levelRenderState.blockOutlineRenderState;
+        if (minecraft.player == null || minecraft.level == null || state == null) return false;
+
+        // The geometry is only drawn later, so whether it replaces the vanilla outline has to be decided now
+        if (getPlacementShape(minecraft.player) == null && !isFurniture(minecraft.level.getBlockState(state.pos()))) {
             return false;
         }
 
+        Vec3 camera = levelRenderState.cameraRenderState.pos;
+        if (state.highContrast()) {
+            submit(poseStack, submitNodeCollector, RenderTypes.secondaryBlockOutline(), state.pos(), camera, 7.0F);
+        }
+        float lineWidth = minecraft.gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+        submit(poseStack, submitNodeCollector, RenderTypes.lines(), state.pos(), camera, lineWidth);
+        return true;
+    }
+
+    private static void submit(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, RenderType renderType,
+                               BlockPos pos, Vec3 camera, float lineWidth) {
+        submitNodeCollector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
+            PoseStack localPose = new PoseStack();
+            localPose.last().set(pose);
+            render(localPose, consumer, pos, camera, lineWidth);
+        });
+    }
+
+    private static void render(PoseStack poseStack, VertexConsumer consumer, BlockPos pos, Vec3 camera, float lineWidth) {
+        Minecraft minecraft = Minecraft.getInstance();
+
+        // Placement preview
+        if (minecraft.hitResult instanceof BlockHitResult blockHitResult
+            && renderPlacementPreview(poseStack, consumer, minecraft.player, blockHitResult, camera.x, camera.y, camera.z, lineWidth)) {
+            return;
+        }
+
+        // Regular outline for placed furniture
+        renderPlacedOutline(poseStack, consumer, minecraft.level, minecraft.player, pos, minecraft.level.getBlockState(pos),
+                camera.x, camera.y, camera.z, lineWidth);
+    }
+
+    /** The shape of the furniture held for placement, null if there is none or it is still being computed */
+    private static VoxelShape getPlacementShape(Player player) {
         ItemStack stack = player.getMainHandItem();
         if (stack.isEmpty() || !(stack.getItem() instanceof FurnitureItem)) {
-            return false;
+            return null;
         }
 
         FurnitureData data = FurnitureItem.getData(stack);
         if (data == null) {
+            return null;
+        }
+
+        return data.getShapeLazy(player.getDirection().getOpposite());
+    }
+
+    private static boolean renderPlacementPreview(PoseStack poseStack, VertexConsumer consumer, Entity entity, BlockHitResult blockHitResult,
+                                                  double camX, double camY, double camZ, float lineWidth) {
+        if (!(entity instanceof Player player)) {
             return false;
         }
 
-        Direction direction = player.getDirection().getOpposite();
-        VoxelShape shape = data.getShapeLazy(direction);
+        VoxelShape shape = getPlacementShape(player);
         if (shape == null) {
             return false;
         }
@@ -78,11 +129,10 @@ public final class FurnitureOutlineRenderer {
         return Math.max(-0.5D, Math.min(0.5D, SubBlockGrid.snapCoordinateToGrid(coordinate) - 0.5D));
     }
 
-    public static boolean renderPlacedOutline(PoseStack poseStack, VertexConsumer consumer, ClientLevel level,
-                                              Entity entity, BlockPos pos, BlockState state,
-                                              double camX, double camY, double camZ, float lineWidth) {
-        // In theory, it works on all blocks, but let's not touch other blocks
-        if (!(state.getBlock() instanceof BaseFurnitureBlock) && !(state.getBlock() instanceof FurnitureProxyBlock)) {
+    private static boolean renderPlacedOutline(PoseStack poseStack, VertexConsumer consumer, ClientLevel level,
+                                               Entity entity, BlockPos pos, BlockState state,
+                                               double camX, double camY, double camZ, float lineWidth) {
+        if (!isFurniture(state)) {
             return false;
         }
 
@@ -101,6 +151,11 @@ public final class FurnitureOutlineRenderer {
                 lineWidth
         );
         return true;
+    }
+
+    private static boolean isFurniture(BlockState state) {
+        // In theory, it works on all blocks, but let's not touch other blocks
+        return state.getBlock() instanceof BaseFurnitureBlock || state.getBlock() instanceof FurnitureProxyBlock;
     }
 
     private static void renderSubBlockGrid(PoseStack poseStack, VertexConsumer consumer,

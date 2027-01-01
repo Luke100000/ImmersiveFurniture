@@ -1,3 +1,22 @@
+# 0.6.1
+
+* Set UserAgent and tell the library what mod version was used for upload
+* Fixed crashes and exploits from invalid furniture data
+* Fixed the mallet ignoring protection mods
+* Fixed other players not seeing sleeping poses
+* Fixed furniture not dropping from explosions
+* Fixed furniture beds setting the spawn where beds don't work
+* Fixed large furniture not being waterlogged
+* Fixed recycling creating oversized stacks which got lost
+* Fixed the config being reset on updates
+* Fixed logging out of the library requiring a restart
+* Fixed repeating textures drifting
+* Fixed shift scrolling through elements only going one way
+* Block outlines now use loader events for better mod compatibility
+* Fixed the third person camera zooming into sleeping players
+* Fixed blocks being placed when clicking parts of large furniture
+* Atlas chat links now use client commands for better mod compatibility
+
 # 0.6.0
 
 * Seats and beds now cost a bit more

@@ -17,7 +17,7 @@ public record Content(
         Set<String> reports,
         String meta,
         String data
-) implements Tagged {
+) {
     public Content {
         tags = tags == null ? new HashSet<>() : new HashSet<>(tags);
         reports = reports == null ? new HashSet<>() : new HashSet<>(reports);

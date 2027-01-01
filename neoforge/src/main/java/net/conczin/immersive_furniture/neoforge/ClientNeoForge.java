@@ -7,6 +7,7 @@ import net.conczin.immersive_furniture.client.gui.FurnitureGuiRenderState;
 import net.conczin.immersive_furniture.client.gui.FurnitureGuiRenderer;
 import net.conczin.immersive_furniture.client.model.FurnitureBakedModelWrapper;
 import net.conczin.immersive_furniture.client.renderer.FurnitureBlockEntityRenderer;
+import net.conczin.immersive_furniture.client.renderer.FurnitureOutlineRenderer;
 import net.conczin.immersive_furniture.client.renderer.FurnitureSpecialModelRenderer;
 import net.conczin.immersive_furniture.client.renderer.SittingEntityRenderer;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
@@ -21,6 +22,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -48,6 +51,17 @@ public final class ClientNeoForge {
     @SubscribeEvent
     public static void onPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
         event.register(FurnitureGuiRenderState.class, FurnitureGuiRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
+        Client.registerCommands(event.getDispatcher());
+    }
+
+    @SubscribeEvent
+    public static void onExtractBlockOutline(ExtractBlockOutlineRenderStateEvent event) {
+        event.addCustomRenderer((state, submitNodeCollector, poseStack, levelRenderState) ->
+                FurnitureOutlineRenderer.render(poseStack, submitNodeCollector, levelRenderState));
     }
 
     @SubscribeEvent

@@ -1,5 +1,7 @@
 package net.conczin.immersive_furniture.client.gui.widgets;
 
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -11,8 +13,9 @@ public class StateImageButton extends LegacyImageButton {
     }
 
     @Override
-    public boolean isHoveredOrFocused() {
-        return isEnabled();
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        int row = !isActive() ? 2 : isEnabled() ? 1 : 0;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, resourceLocation, getX(), getY(), xTexStart, yTexStart + row * yDiffTex, width, height, textureWidth, textureHeight);
     }
 
     public boolean isEnabled() {

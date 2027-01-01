@@ -555,7 +555,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
         }
 
         if (Minecraft.getInstance().hasShiftDown()) {
-            elementShift += (mouseY > 0 ? 1 : -1);
+            elementShift += (int) Math.signum(scrollY);
         } else {
             camZoom = Math.max(20.0f, Math.min(120.0f, camZoom + (float) scrollY * 0.1f * camZoom));
         }
@@ -687,7 +687,7 @@ public class ArtisansWorkstationEditorScreen extends ArtisansWorkstationScreen {
                 }
             }
 
-            hoverResult = results.get((index + elementShift) % results.size());
+            hoverResult = results.get(Math.floorMod(index + elementShift, results.size()));
 
             // Highlight the hovered element
             float selectionWidth = selectedElements.contains(hoverResult.element()) ? 1.25f : 1.0f;

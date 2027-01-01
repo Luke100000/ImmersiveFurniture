@@ -11,6 +11,7 @@ import java.util.Set;
  * Helper class for working with NBT data.
  * Provides getOrDefault methods for common data types.
  */
+@SuppressWarnings("ALL")
 public class NBTHelper {
 
     public static String getString(CompoundTag tag, String key, String defaultValue) {

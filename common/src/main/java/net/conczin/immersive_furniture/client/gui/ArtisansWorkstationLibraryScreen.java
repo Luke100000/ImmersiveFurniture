@@ -968,7 +968,7 @@ public class ArtisansWorkstationLibraryScreen extends ArtisansWorkstationScreen 
 
                     ), Map.of(
                             "title", data.name,
-                            "meta", "{}",
+                            "meta", API.contentMeta(),
                             "data", new String(Base64.getEncoder().encode(Utils.toBytes(data.toTag()))),
                             "tags", tags
                     ));

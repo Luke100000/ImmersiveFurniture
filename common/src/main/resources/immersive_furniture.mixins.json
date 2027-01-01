@@ -6,13 +6,13 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "mixins": ["ItemStackMixin", "LevelChunkMixin", "LivingEntityMixin", "PlayerAccessor"],
+  "mixins": ["LevelChunkMixin", "LivingEntityMixin", "PlayerAccessor"],
   "client": [
     "client.BlockStateModelSetMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin",
     "client.GameRendererAccessor",
     "client.GuiGraphicsExtractorMixin",
-    "client.LevelRendererMixin", "client.LivingEntityRendererMixin", "client.LivingEntityRenderStateMixin", "client.MinecraftMixin",
-    "client.MultiPlayerGameModeMixin", "client.ScreenMixin", "client.SpecialModelRenderersAccessor",
+    "client.LivingEntityRendererMixin", "client.LivingEntityRenderStateMixin", "client.MinecraftMixin",
+    "client.MultiPlayerGameModeMixin", "client.SpecialModelRenderersAccessor",
     "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"
   ]
 }

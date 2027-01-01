@@ -11,12 +11,9 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -76,8 +73,6 @@ public class TransparencyManager {
         for (FurnitureData.Element element : data.elements) {
             if (element.type == FurnitureData.ElementType.ELEMENT) {
                 if (FurnitureModelFactory.shouldReuseBakedTextures(element)) continue;
-                BlockState state = (element.material.source == null ? Blocks.AIR : BuiltInRegistries.BLOCK.getValue(element.material.source)).defaultBlockState();
-                // Inspect the block's primary sprite transparency as 26.1.2 removed ItemBlockRenderTypes
                 MaterialSource source = MaterialRegistry.INSTANCE.getMaterial(element.material.source);
                 if (source != null) {
                     element.material.transparency = fromTransparency(source.up().sprite().contents().transparency());

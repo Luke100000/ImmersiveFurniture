@@ -6,6 +6,7 @@ import net.conczin.immersive_furniture.block.entity.BlockEntityTypes;
 import net.conczin.immersive_furniture.client.gui.FurnitureGuiRenderer;
 import net.conczin.immersive_furniture.client.model.FurnitureBakedModelWrapper;
 import net.conczin.immersive_furniture.client.renderer.FurnitureBlockEntityRenderer;
+import net.conczin.immersive_furniture.client.renderer.FurnitureOutlineRenderer;
 import net.conczin.immersive_furniture.client.renderer.FurnitureSpecialModelRenderer;
 import net.conczin.immersive_furniture.client.renderer.SittingEntityRenderer;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
@@ -14,11 +15,13 @@ import net.conczin.immersive_furniture.fabric.client.FabricFurnitureBakedModelWr
 import net.conczin.immersive_furniture.mixin.client.SpecialModelRenderersAccessor;
 import net.conczin.immersive_furniture.network.Network;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
@@ -64,6 +67,11 @@ public final class ClientFabric implements ClientModInitializer {
                 FurnitureDataManager.setWorldRoot();
             }
         });
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> Client.registerCommands(dispatcher));
+
+        LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outline) -> !FurnitureOutlineRenderer.render(
+                context.poseStack(), context.submitNodeCollector(), context.levelState()));
 
         BlockEntityRenderers.register(BlockEntityTypes.FURNITURE, FurnitureBlockEntityRenderer::new);
         EntityRenderers.register(Entities.SITTING, SittingEntityRenderer::new);
