@@ -76,6 +76,7 @@ public class FurnitureBlockEntity extends AbstractFurnitureBlockEntity implement
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
         if (level != null) {
             Containers.dropContents(level, pos, this.items);
         }

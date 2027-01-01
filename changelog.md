@@ -5,6 +5,7 @@
 * Fixed the mallet ignoring protection mods
 * Fixed other players not seeing sleeping poses
 * Fixed furniture not dropping from explosions
+* Fixed explosions leaving parts of large furniture behind
 * Fixed furniture beds setting the spawn where beds don't work
 * Fixed large furniture not being waterlogged
 * Fixed recycling creating oversized stacks which got lost
