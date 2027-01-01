@@ -48,6 +48,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public abstract class BaseFurnitureBlock extends Block implements SimpleWaterloggedBlock {
@@ -310,33 +311,39 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (level.isClientSide) {
             Common.clientHandler.stopFurnitureSounds(pos);
-        } else {
-            // Remove all proxy blocks when the base block is destroyed
-            FurnitureData data = getData(state, level, pos);
-            if (data != null) {
-                Direction facing = state.getValue(FACING);
-
-                // Check and destroy all possible proxy blocks
-                for (int x = 0; x < data.size.x; x++) {
-                    for (int y = 0; y < data.size.y; y++) {
-                        for (int z = 0; z < data.size.z; z++) {
-                            if (x == 0 && y == 0 && z == 0) continue;
-                            BlockPos proxyPos = getProxyPosition(pos, facing, x, y, z);
-                            BlockState proxyState = level.getBlockState(proxyPos);
-                            if (proxyState.getBlock() instanceof FurnitureProxyBlock) {
-                                level.removeBlock(proxyPos, false);
-                            }
-                        }
-                    }
-                }
-
-                // Unmount all entities sitting on the furniture
-                AABB aabb = new AABB(pos, pos.offset(data.size.x, data.size.y, data.size.z)).inflate(1.0f);
-                level.getEntitiesOfClass(SittingEntity.class, aabb).forEach(Entity::ejectPassengers);
-            }
         }
 
         super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        // Clean up however the base block gets destroyed, movers carry everything along themselves
+        FurnitureData data = movedByPiston || state.is(newState.getBlock()) ? null : getData(state, level, pos);
+        if (data != null) {
+            Direction facing = state.getValue(FACING);
+            for (BlockPos proxyPos : getProxyPositions(data, pos, facing)) {
+                if (level.getBlockState(proxyPos).getBlock() instanceof FurnitureProxyBlock) {
+                    level.removeBlock(proxyPos, false);
+                }
+            }
+
+            // Unmount all entities sitting on the furniture
+            BlockPos corner = getProxyPosition(pos, facing, data.size.x - 1, data.size.y - 1, data.size.z - 1);
+            level.getEntitiesOfClass(SittingEntity.class, new AABB(pos, corner).inflate(1.0f)).forEach(Entity::ejectPassengers);
+        }
+
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        // Scheduled by removed proxies, though /clone also copies it over to intact furniture
+        FurnitureData data = getData(state, level, pos);
+        if (data != null && getProxyPositions(data, pos, state.getValue(FACING)).stream()
+                .anyMatch(proxyPos -> !(level.getBlockState(proxyPos).getBlock() instanceof FurnitureProxyBlock))) {
+            level.destroyBlock(pos, true);
+        }
     }
 
     // Redstone behavior section
@@ -392,6 +399,19 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
         }
 
         return basePos.offset(dx, offsetY, dz);
+    }
+
+    private static List<BlockPos> getProxyPositions(FurnitureData data, BlockPos basePos, Direction facing) {
+        List<BlockPos> positions = new ArrayList<>();
+        for (int x = 0; x < data.size.x; x++) {
+            for (int y = 0; y < data.size.y; y++) {
+                for (int z = 0; z < data.size.z; z++) {
+                    if (x == 0 && y == 0 && z == 0) continue;
+                    positions.add(getProxyPosition(basePos, facing, x, y, z));
+                }
+            }
+        }
+        return positions;
     }
 
     private static Vec3 getSubOffset(BlockGetter level, BlockPos pos) {
