@@ -16,6 +16,7 @@
 * Fixed the third person camera zooming into sleeping players
 * Fixed blocks being placed when clicking parts of large furniture
 * Atlas chat links now use client commands for better mod compatibility
+* Fixed furniture beds working during the day and in the Nether on 26.3
 
 # 0.6.0
 

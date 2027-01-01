@@ -6,7 +6,7 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "mixins": ["LevelChunkMixin", "LivingEntityMixin", "PlayerAccessor"],
+  "mixins": ["LevelChunkMixin", "LivingEntityMixin", "PlayerMixin"],
   "client": [
     "client.BlockStateModelSetMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin",
     "client.GameRendererAccessor",

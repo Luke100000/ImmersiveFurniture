@@ -167,8 +167,19 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
             Network.sendToAllPlayers(serverPlayer.level().getServer(), message);
         }
 
-        if (player.startSleeping(pos) && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.level().updateSleepingPlayerList();
+        // Vanilla's checks only take a bed block, which provides the bed rule and the statistic
+        AbstractBedBlock bed = (AbstractBedBlock) net.minecraft.world.level.block.Blocks.BED.red();
+        player.startSleepInBed(bed, player.level().getBlockState(pos), bed.getBedRule(player.level(), pos), pos).ifLeft(problem -> {
+            if (problem.message() != null) {
+                player.sendOverlayMessage(problem.message());
+            }
+        });
+
+        // Vanilla only sets a spawn where the bed is usable, but ignores it on anything but beds unless forced
+        if (player instanceof ServerPlayer serverPlayer
+            && serverPlayer.getRespawnConfig() != null
+            && pos.equals(serverPlayer.getRespawnConfig().respawnData().pos())
+            && player.level().dimension() == serverPlayer.getRespawnConfig().respawnData().dimension()) {
             serverPlayer.setRespawnPosition(new ServerPlayer.RespawnConfig(LevelData.RespawnData.of(player.level().dimension(), pos, player.getYRot(), player.getXRot()), true), true);
         }
     }
