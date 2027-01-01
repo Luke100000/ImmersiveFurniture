@@ -67,7 +67,7 @@ public abstract class LivingEntityMixin extends Entity {
         InteractionManager.Interaction interaction = InteractionManager.INSTANCE.getInteraction((LivingEntity) (Object) this);
         if (interaction != null) {
             float rotation = interaction.offset().rotation();
-            setYRot(-rotation - 90f);
+
             setYBodyRot(-rotation - 90f);
             setYHeadRot(-rotation - 90f);
 

@@ -2,6 +2,7 @@ package net.conczin.immersive_furniture.block;
 
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.InteractionManager;
+import net.conczin.immersive_furniture.block.entity.FurnitureBlockEntity;
 import net.conczin.immersive_furniture.block.entity.FurnitureOffsetHolder;
 import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.FurnitureData;
@@ -20,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -38,10 +40,13 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 
@@ -78,6 +83,9 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
                     hit.getLocation().z - pos.getZ() - subOffset.z
             );
             FurnitureData.PoseOffset offset = data.getClosestPose(click, state.getValue(FACING));
+            if (offset != null && offset.pose() == Pose.SLEEPING) {
+                offset = shift(offset, subOffset);
+            }
 
             // Interact with the pose
             boolean consume = false;
@@ -143,23 +151,16 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
         }
     }
 
+    private static FurnitureData.PoseOffset shift(FurnitureData.PoseOffset offset, Vec3 by) {
+        Vector3f shifted = new Vector3f(offset.offset()).add((float) by.x, (float) by.y, (float) by.z);
+        return new FurnitureData.PoseOffset(shifted, offset.pose(), offset.rotation());
+    }
+
     private static void startSleeping(BlockPos pos, Player player, FurnitureData.PoseOffset offset) {
         if (player.level().isClientSide) return;
 
-        // Get sub-offset from block entity and apply it to the pose offset
-        FurnitureData.PoseOffset adjustedOffset = offset;
-        Vec3 subOffset = getSubOffset(player.level(), pos);
-        if (subOffset != Vec3.ZERO) {
-            Vector3f newOffset = new Vector3f(
-                    offset.offset().x + (float) subOffset.x,
-                    offset.offset().y + (float) subOffset.y,
-                    offset.offset().z + (float) subOffset.z
-            );
-            adjustedOffset = new FurnitureData.PoseOffset(newOffset, offset.pose(), offset.rotation());
-        }
-
         if (player instanceof ServerPlayer serverPlayer) {
-            PoseOffsetMessage message = new PoseOffsetMessage(pos, adjustedOffset, serverPlayer);
+            PoseOffsetMessage message = new PoseOffsetMessage(pos, offset, serverPlayer);
             Network.sendToAllPlayers(serverPlayer.serverLevel().getServer(), message);
         }
 
@@ -169,7 +170,10 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
             }
         });
 
-        if (player instanceof ServerPlayer serverPlayer) {
+        // Vanilla only sets a spawn where the bed is usable, but ignores it on anything but beds unless forced
+        if (player instanceof ServerPlayer serverPlayer
+            && pos.equals(serverPlayer.getRespawnPosition())
+            && player.level().dimension() == serverPlayer.getRespawnDimension()) {
             serverPlayer.setRespawnPosition(player.level().dimension(), pos, player.getYRot(), true, true);
         }
     }
@@ -226,6 +230,18 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
         return shape != null ? shape : super.getCollisionShape(state, level, pos, context);
     }
 
+    // Only the camera asks for this, and should ignore the beds shape.
+    @Override
+    public VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return isSleptInBy(context, pos) ? Shapes.empty() : super.getVisualShape(state, level, pos, context);
+    }
+
+    static boolean isSleptInBy(CollisionContext context, BlockPos pos) {
+        return context instanceof EntityCollisionContext entityContext
+               && entityContext.getEntity() instanceof LivingEntity sleeper
+               && sleeper.getSleepingPos().filter(pos::equals).isPresent();
+    }
+
     @Override
     public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
@@ -266,8 +282,11 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        return createStack(getData(state, level, pos));
+    }
+
+    private ItemStack createStack(FurnitureData data) {
         ItemStack itemStack = new ItemStack(asItem());
-        FurnitureData data = getData(state, level, pos);
         if (data != null) {
             FurnitureItem.setData(itemStack, data);
         }
@@ -287,7 +306,11 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
 
     @Override
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        return List.of();
+        // The block is usually gone by now, so its block entity has to come from the loot context
+        FurnitureData data = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof FurnitureBlockEntity blockEntity
+                ? blockEntity.getData()
+                : getData(state, params.getLevel(), BlockPos.containing(params.getParameter(LootContextParams.ORIGIN)));
+        return List.of(createStack(data));
     }
 
     @Override
@@ -317,12 +340,6 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
                 // Unmount all entities sitting on the furniture
                 AABB aabb = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + data.size.x, pos.getY() + data.size.y, pos.getZ() + data.size.z).inflate(1.0f);
                 level.getEntitiesOfClass(SittingEntity.class, aabb).forEach(Entity::ejectPassengers);
-            }
-
-            if (!player.isCreative()) {
-                // Drop the furniture item with data
-                ItemStack itemStack = getCloneItemStack(level, pos, state);
-                Block.popResource(level, pos, itemStack);
             }
         }
 

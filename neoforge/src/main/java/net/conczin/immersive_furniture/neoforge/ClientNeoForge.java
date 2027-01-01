@@ -1,16 +1,23 @@
 package net.conczin.immersive_furniture.neoforge;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.conczin.immersive_furniture.Client;
 import net.conczin.immersive_furniture.Common;
 import net.conczin.immersive_furniture.block.entity.BlockEntityTypes;
 import net.conczin.immersive_furniture.client.model.FurnitureBakedModelWrapper;
 import net.conczin.immersive_furniture.client.renderer.FurnitureBlockEntityRenderer;
+import net.conczin.immersive_furniture.client.renderer.FurnitureOutlineRenderer;
 import net.conczin.immersive_furniture.client.renderer.SittingEntityRenderer;
 import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.conczin.immersive_furniture.entity.Entities;
 import net.conczin.immersive_furniture.neoforge.client.NeoForgeFurnitureBakedModelWrapper;
 import net.conczin.immersive_furniture.network.Network;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,6 +25,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
@@ -35,6 +43,24 @@ public final class ClientNeoForge {
     @SubscribeEvent
     public static void registerNetwork(final RegisterPayloadHandlersEvent event) {
         Network.registerClientSender(PacketDistributor::sendToServer);
+    }
+
+    @SubscribeEvent
+    public static void onBlockHighlight(RenderHighlightEvent.Block event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        BlockPos pos = event.getTarget().getBlockPos();
+        if (level == null) return;
+
+        // NeoForge fires this before vanilla decides whether there is anything to outline
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !level.getWorldBorder().isWithinBounds(pos)) return;
+
+        Vec3 camera = event.getCamera().getPosition();
+        VertexConsumer consumer = event.getMultiBufferSource().getBuffer(RenderType.lines());
+        if (FurnitureOutlineRenderer.render(event.getPoseStack(), consumer, event.getCamera().getEntity(), pos, state,
+                camera.x, camera.y, camera.z)) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

@@ -52,6 +52,10 @@ public class FurnitureData {
 
     public static final FurnitureData EMPTY = new FurnitureData();
 
+    public static final int MAX_SIZE = 4;
+    public static final int MAX_LIGHT_LEVEL = 15;
+    public static final int MAX_INVENTORY_ROWS = 6;
+
     public String name = "Empty";
     public String tag = "miscellaneous";
     public Set<String> tags = new LinkedHashSet<>();
@@ -186,6 +190,18 @@ public class FurnitureData {
             atlasPixelsHash = hash;
         }
         return atlasPixels;
+    }
+
+    public boolean isWithinLimits() {
+        return isBetween(size.x, 1, MAX_SIZE)
+               && isBetween(size.y, 1, MAX_SIZE)
+               && isBetween(size.z, 1, MAX_SIZE)
+               && isBetween(lightLevel, 0, MAX_LIGHT_LEVEL)
+               && isBetween(inventorySize, 0, MAX_INVENTORY_ROWS);
+    }
+
+    private static boolean isBetween(int value, int min, int max) {
+        return value >= min && value <= max;
     }
 
     public boolean hasCategory() {

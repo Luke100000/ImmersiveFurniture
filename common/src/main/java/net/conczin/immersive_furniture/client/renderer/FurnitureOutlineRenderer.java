@@ -2,11 +2,13 @@ package net.conczin.immersive_furniture.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.ryanhcode.sable.companion.SableCompanion;
 import net.conczin.immersive_furniture.block.BaseFurnitureBlock;
 import net.conczin.immersive_furniture.block.FurnitureProxyBlock;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.item.FurnitureItem;
 import net.conczin.immersive_furniture.utils.SubBlockGrid;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,8 +26,25 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 
 public final class FurnitureOutlineRenderer {
-    public static boolean renderPlacementPreview(PoseStack poseStack, VertexConsumer consumer, Entity entity, BlockHitResult blockHitResult,
-                                                 double camX, double camY, double camZ) {
+    public static boolean render(PoseStack poseStack, VertexConsumer consumer, Entity entity, BlockPos pos, BlockState state,
+                                 double camX, double camY, double camZ) {
+        // Sable and SableFurnitureOutlineMixin draw sublevels from inside vanilla's renderer, which a handled outline would skip
+        if (SableCompanion.INSTANCE.getContainingClient(pos) != null) return false;
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        // Placement preview
+        if (minecraft.hitResult instanceof BlockHitResult blockHitResult
+            && renderPlacementPreview(poseStack, consumer, entity, blockHitResult, camX, camY, camZ)) {
+            return true;
+        }
+
+        // Regular outline for placed furniture
+        return renderPlacedOutline(poseStack, consumer, minecraft.level, entity, pos, state, camX, camY, camZ);
+    }
+
+    private static boolean renderPlacementPreview(PoseStack poseStack, VertexConsumer consumer, Entity entity, BlockHitResult blockHitResult,
+                                                  double camX, double camY, double camZ) {
         if (!(entity instanceof Player player)) {
             return false;
         }
@@ -77,9 +96,9 @@ public final class FurnitureOutlineRenderer {
         return Math.max(-0.5D, Math.min(0.5D, SubBlockGrid.snapCoordinateToGrid(coordinate) - 0.5D));
     }
 
-    public static boolean renderPlacedOutline(PoseStack poseStack, VertexConsumer consumer, ClientLevel level,
-                                              Entity entity, BlockPos pos, BlockState state,
-                                              double camX, double camY, double camZ) {
+    private static boolean renderPlacedOutline(PoseStack poseStack, VertexConsumer consumer, ClientLevel level,
+                                               Entity entity, BlockPos pos, BlockState state,
+                                               double camX, double camY, double camZ) {
         // In theory, it works on all blocks, but let's not touch other blocks
         if (!(state.getBlock() instanceof BaseFurnitureBlock) && !(state.getBlock() instanceof FurnitureProxyBlock)) {
             return false;

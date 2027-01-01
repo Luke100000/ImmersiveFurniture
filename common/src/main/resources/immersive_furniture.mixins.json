@@ -10,7 +10,7 @@
   "mixins": ["ItemStackMixin", "LevelChunkMixin", "LivingEntityMixin"],
   "client": [
     "client.BlockElementRotationMixin", "client.BlockModelShaperMixin", "client.CameraMixin", "client.DebugScreenOverlayMixin", "client.FaceBakeryMixin",
-    "client.ItemModelShaperMixin", "client.ItemRendererMixin", "client.LevelRendererMixin",
+    "client.ItemModelShaperMixin", "client.ItemRendererMixin",
     "client.LivingEntityRendererMixin", "client.MinecraftMixin", "client.MultiPlayerGameModeMixin",
     "client.SableFurnitureOutlineMixin",
     "client.ScreenMixin", "client.SpriteContentsAccessor", "client.SpriteLoaderMixin", "client.TextureAtlasAccessor"

@@ -2,6 +2,7 @@ package net.conczin.immersive_furniture.neoforge;
 
 import net.conczin.immersive_furniture.Client;
 import net.conczin.immersive_furniture.Common;
+import net.conczin.immersive_furniture.InteractionManager;
 import net.conczin.immersive_furniture.data.ServerFurnitureRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -11,6 +12,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 
 @EventBusSubscriber(modid = Common.MOD_ID)
@@ -38,6 +40,13 @@ public class NeoForgeBusEvents {
             if (!modList.isLoaded("ferritecore")) {
                 mc.player.sendSystemMessage(Component.translatable("immersive_furniture.ferritecore_missing"));
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            InteractionManager.INSTANCE.sendPose(event.getTarget(), player);
         }
     }
 

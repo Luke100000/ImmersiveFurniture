@@ -1,5 +1,7 @@
 package net.conczin.immersive_furniture.client.gui.widgets;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -11,8 +13,10 @@ public class StateImageButton extends LegacyImageButton {
     }
 
     @Override
-    public boolean isHoveredOrFocused() {
-        return isEnabled();
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        int row = !isActive() ? 2 : isEnabled() ? 1 : 0;
+        RenderSystem.enableDepthTest();
+        graphics.blit(resourceLocation, getX(), getY(), xTexStart, yTexStart + row * yDiffTex, width, height, textureWidth, textureHeight);
     }
 
     public boolean isEnabled() {

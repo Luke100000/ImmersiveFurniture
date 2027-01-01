@@ -18,7 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -26,8 +26,11 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * It forwards interactions to the base furniture block and
  * gets destroyed when the base block is destroyed.
  */
-public class FurnitureProxyBlock extends Block {
+public class FurnitureProxyBlock extends Block implements SimpleWaterloggedBlock {
     public static final IntegerProperty OFFSET_X = IntegerProperty.create("offset_x", 0, 3);
     public static final IntegerProperty OFFSET_Y = IntegerProperty.create("offset_y", 0, 3);
     public static final IntegerProperty OFFSET_Z = IntegerProperty.create("offset_z", 0, 3);
@@ -105,6 +108,13 @@ public class FurnitureProxyBlock extends Block {
     }
 
     @Override
+    public VoxelShape getVisualShape(BlockState state, BlockGetter blockGetter, BlockPos pos, CollisionContext context) {
+        return BaseFurnitureBlock.isSleptInBy(context, getBasePos(state, pos))
+                ? Shapes.empty()
+                : super.getVisualShape(state, blockGetter, pos, context);
+    }
+
+    @Override
     protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         return true;
     }
@@ -169,12 +179,21 @@ public class FurnitureProxyBlock extends Block {
     }
 
     @Override
+    public FluidState getFluidState(BlockState state) {
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+    }
+
+    @Override
     public BlockState updateShape(BlockState state, Direction facing, BlockState facingState, LevelAccessor level, BlockPos currentPos, BlockPos facingPos) {
+        if (state.getValue(WATERLOGGED)) {
+            level.scheduleTick(currentPos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        }
+
         // Check if the base block exists, if not, remove this proxy
         BlockPos basePos = getBasePos(state, currentPos);
         BlockState baseState = getLoadedBlockState(level, basePos);
         if (baseState != null && !(baseState.getBlock() instanceof BaseFurnitureBlock)) {
-            return Blocks.AIR.defaultBlockState();
+            return state.getFluidState().createLegacyBlock();
         }
 
         return super.updateShape(state, facing, facingState, level, currentPos, facingPos);

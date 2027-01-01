@@ -1,7 +1,6 @@
 package net.conczin.immersive_furniture.network.s2c;
 
 import net.conczin.immersive_furniture.Common;
-import net.conczin.immersive_furniture.InteractionManager;
 import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.network.ImmersivePayload;
 import net.minecraft.core.BlockPos;
@@ -41,12 +40,9 @@ public record PoseOffsetMessage(BlockPos blockPos,
     }
 
     @Override
-    public void handle(Player player) {
-        FurnitureData.PoseOffset poseOffset = new FurnitureData.PoseOffset(offset, pose, rotation);
-        Entity entity = player.level().getEntity(entityId);
-        if (entity != null && entity != player) {
-            InteractionManager.INSTANCE.addInteraction(entity, blockPos, poseOffset);
-        }
+    public void handle(Player e) {
+        // Forge has no player to pass for packets sent to the client
+        Common.clientHandler.handlePoseOffset(this);
     }
 
     @Override

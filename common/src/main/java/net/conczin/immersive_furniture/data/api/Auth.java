@@ -60,6 +60,7 @@ public class Auth {
     public static void clearToken() {
         //noinspection ResultOfMethodCallIgnored
         getTokenPath().toFile().delete();
+        currentToken = null;
     }
 
     public static String sha256(String input) {
