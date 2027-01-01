@@ -20,6 +20,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -42,6 +43,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 
@@ -218,6 +221,18 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         VoxelShape shape = getOffsetShape(state, level, pos);
         return shape != null ? shape : super.getCollisionShape(state, level, pos, context);
+    }
+
+    // Only the camera asks for this, and should ignore the beds shape.
+    @Override
+    public VoxelShape getVisualShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return isSleptInBy(context, pos) ? Shapes.empty() : super.getVisualShape(state, level, pos, context);
+    }
+
+    static boolean isSleptInBy(CollisionContext context, BlockPos pos) {
+        return context instanceof EntityCollisionContext entityContext
+               && entityContext.getEntity() instanceof LivingEntity sleeper
+               && sleeper.getSleepingPos().filter(pos::equals).isPresent();
     }
 
     @Override

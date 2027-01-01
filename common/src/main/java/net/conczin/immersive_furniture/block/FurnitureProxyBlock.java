@@ -27,6 +27,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -94,6 +95,13 @@ public class FurnitureProxyBlock extends Block implements SimpleWaterloggedBlock
     public VoxelShape getCollisionShape(BlockState state, BlockGetter blockGetter, BlockPos pos, CollisionContext context) {
         VoxelShape shape = resolveShape(state, blockGetter, pos);
         return shape != null ? shape : super.getCollisionShape(state, blockGetter, pos, context);
+    }
+
+    @Override
+    public VoxelShape getVisualShape(BlockState state, BlockGetter blockGetter, BlockPos pos, CollisionContext context) {
+        return BaseFurnitureBlock.isSleptInBy(context, getBasePos(state, pos))
+                ? Shapes.empty()
+                : super.getVisualShape(state, blockGetter, pos, context);
     }
 
     @Override
