@@ -5,6 +5,7 @@ plugins {
 
 neoForge {
     version = neoforge_version
+    accessTransformers.from(project(':common').file('src/main/resources/META-INF/accesstransformer.cfg'))
     runs {
         configureEach {
             systemProperty('neoforge.enabledGameTestNamespaces', mod_id)

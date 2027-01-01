@@ -1,7 +1,7 @@
 package net.conczin.immersive_furniture.fabric;
 
 import net.conczin.immersive_furniture.Common;
-import net.conczin.immersive_furniture.recipe.Recipes;
+import net.conczin.immersive_furniture.InteractionManager;
 import net.conczin.immersive_furniture.Sounds;
 import net.conczin.immersive_furniture.block.Blocks;
 import net.conczin.immersive_furniture.block.entity.BlockEntityTypes;
@@ -11,11 +11,14 @@ import net.conczin.immersive_furniture.entity.Entities;
 import net.conczin.immersive_furniture.item.Items;
 import net.conczin.immersive_furniture.network.ImmersivePayload;
 import net.conczin.immersive_furniture.network.Network;
+import net.conczin.immersive_furniture.recipe.Recipes;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -26,6 +29,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -53,6 +60,10 @@ public final class CommonFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Common.loader = "fabric";
+        Common.modVersion = FabricLoader.getInstance().getModContainer(Common.MOD_ID).orElseThrow()
+                .getMetadata().getVersion().getFriendlyString();
+
         registerHelper(BuiltInRegistries.ITEM, Items::registerItems);
         registerHelper(BuiltInRegistries.BLOCK, Blocks::registerBlocks);
         registerHelper(BuiltInRegistries.SOUND_EVENT, Sounds::registerSounds);
@@ -64,6 +75,15 @@ public final class CommonFabric implements ModInitializer {
 
         Network.register(fabricRegistrar);
         Network.registerSender(ServerPlayNetworking::send);
+
+        Common.leftClickCheck = (player, pos, face) -> AttackBlockCallback.EVENT.invoker()
+                .interact(player, player.level(), InteractionHand.MAIN_HAND, pos, face) == InteractionResult.PASS;
+
+        // Fabric fires this before the client is sent the entity, so the pose has to follow later
+        EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
+            MinecraftServer server = player.level().getServer();
+            server.schedule(new TickTask(server.getTickCount(), () -> InteractionManager.INSTANCE.sendPose(entity, player)));
+        });
 
         ServerPlayConnectionEvents.JOIN.register((player, handler, sender) ->
                 ServerFurnitureRegistry.syncWithPlayer(player.player));

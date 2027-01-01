@@ -1,6 +1,7 @@
 package net.conczin.immersive_furniture.network;
 
 import net.conczin.immersive_furniture.network.s2c.FurnitureInteractMessage;
+import net.conczin.immersive_furniture.network.s2c.PoseOffsetMessage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
@@ -12,6 +13,10 @@ public interface ClientHandler {
     }
 
     default void handleFurnitureInteract(FurnitureInteractMessage message) {
+
+    }
+
+    default void handlePoseOffset(PoseOffsetMessage message) {
 
     }
 

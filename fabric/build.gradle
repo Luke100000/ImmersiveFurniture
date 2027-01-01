@@ -21,6 +21,7 @@ dependencies {
 }
 
 loom {
+    accessWidenerPath = project(':common').file("src/main/resources/${mod_id}.accessWidener")
     runs {
         client {
             client()

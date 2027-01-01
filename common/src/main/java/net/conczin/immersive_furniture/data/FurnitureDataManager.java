@@ -66,6 +66,10 @@ public class FurnitureDataManager {
         return file;
     }
 
+    private static boolean isValidId(Identifier id) {
+        return id.getPath().indexOf('/') < 0;
+    }
+
     private static void delete(File file) {
         //noinspection ResultOfMethodCallIgnored
         file.delete();
@@ -114,6 +118,8 @@ public class FurnitureDataManager {
     }
 
     public static void save(FurnitureData data, Identifier id) {
+        if (!isValidId(id)) return;
+
         File cache = getFile(id);
         try {
             NbtIo.writeCompressed(data.toTag(), cache.toPath());
@@ -161,6 +167,8 @@ public class FurnitureDataManager {
     }
 
     public static FurnitureData getData(Identifier id) {
+        if (!isValidId(id)) return null;
+
         if (!DATA.containsKey(id) && !REQUESTED_DATA.containsKey(id)) {
             Object request = new Object();
             if (REQUESTED_DATA.putIfAbsent(id, request) != null) {

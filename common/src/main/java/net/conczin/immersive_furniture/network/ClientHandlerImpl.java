@@ -1,18 +1,25 @@
 package net.conczin.immersive_furniture.network;
 
+import net.conczin.immersive_furniture.InteractionManager;
 import net.conczin.immersive_furniture.block.BaseFurnitureBlock;
 import net.conczin.immersive_furniture.client.FurnitureSoundInstance;
 import net.conczin.immersive_furniture.client.gui.ArtisansWorkstationLibraryScreen;
+import net.conczin.immersive_furniture.data.FurnitureData;
 import net.conczin.immersive_furniture.network.s2c.FurnitureInteractMessage;
+import net.conczin.immersive_furniture.network.s2c.PoseOffsetMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
 
 public class ClientHandlerImpl implements ClientHandler {
     private final Map<BlockPos, List<FurnitureSoundInstance>> furnitureSounds = new HashMap<>();
@@ -30,6 +37,18 @@ public class ClientHandlerImpl implements ClientHandler {
         BlockState blockState = level.getBlockState(message.pos());
         if (blockState.getBlock() instanceof BaseFurnitureBlock furnitureBlock) {
             furnitureBlock.onInteract(level, blockState, message.pos(), message.active(), minecraft.player);
+        }
+    }
+
+    @Override
+    public void handlePoseOffset(PoseOffsetMessage message) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = minecraft.level;
+        if (level == null) return;
+        Entity entity = level.getEntity(message.entityId());
+        if (entity != null && entity != minecraft.player) {
+            FurnitureData.PoseOffset poseOffset = new FurnitureData.PoseOffset(message.offset(), message.pose(), message.rotation());
+            InteractionManager.INSTANCE.addInteraction(entity, message.blockPos(), poseOffset);
         }
     }
 
