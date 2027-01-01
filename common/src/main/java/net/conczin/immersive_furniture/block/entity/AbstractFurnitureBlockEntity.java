@@ -1,5 +1,6 @@
 package net.conczin.immersive_furniture.block.entity;
 
+import net.conczin.immersive_furniture.block.BaseFurnitureBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -95,4 +96,10 @@ public abstract class AbstractFurnitureBlockEntity extends BlockEntity implement
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && state.getBlock() instanceof BaseFurnitureBlock block) {
+            block.removeParts(state, level, pos);
+        }
+    }
 }

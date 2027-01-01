@@ -178,6 +178,16 @@ public class FurnitureProxyBlock extends Block implements SimpleWaterloggedBlock
     }
 
     @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        // Explosions and the like take single parts, the base breaks a tick later unless it got taken too
+        BlockPos basePos = getBasePos(state, pos);
+        BlockState baseState = getLoadedBlockState(level, basePos);
+        if (baseState != null && baseState.getBlock() instanceof BaseFurnitureBlock) {
+            level.scheduleTick(basePos, baseState.getBlock(), 1);
+        }
+    }
+
+    @Override
     protected FluidState getFluidState(BlockState state) {
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
