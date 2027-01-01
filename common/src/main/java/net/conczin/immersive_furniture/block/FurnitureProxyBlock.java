@@ -145,12 +145,11 @@ public class FurnitureProxyBlock extends Block implements SimpleWaterloggedBlock
 
             if (canRedispatch(player, pos, basePos, baseState)) {
                 ServerPlayer serverPlayer = (ServerPlayer) player;
-                serverPlayer.gameMode.useItemOn(
+                return serverPlayer.gameMode.useItemOn(
                         serverPlayer, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, adjustedHit
                 );
-            } else {
-                baseState.useWithoutItem(level, player, adjustedHit);
             }
+            return baseState.useWithoutItem(level, player, adjustedHit);
         }
 
         return InteractionResult.PASS;
