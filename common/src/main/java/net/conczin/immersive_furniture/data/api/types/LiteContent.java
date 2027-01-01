@@ -15,7 +15,7 @@ public record LiteContent(
         long updated_at,
         boolean is_liked,
         Set<String> reports
-) implements Tagged {
+) {
     public LiteContent {
         tags = tags == null ? new HashSet<>() : new HashSet<>(tags);
         reports = reports == null ? new HashSet<>() : new HashSet<>(reports);

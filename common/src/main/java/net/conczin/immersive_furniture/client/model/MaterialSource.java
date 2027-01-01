@@ -129,11 +129,7 @@ public record MaterialSource(
     public static int wrap(int x, int w, int n) {
         if (w >= n) return x + (w - n) / 2;
 
-        int cycleLength = 2 * w;
-        int fullCycles = n / cycleLength;
-        int remainder = n % cycleLength;
-
-        int pos = x % (fullCycles * cycleLength + remainder);
+        int pos = x % n;
         int block = pos / w;
         int offset = pos % w;
 
@@ -173,8 +169,8 @@ public record MaterialSource(
         if (direction == Direction.DOWN) y = h - y - 1;
 
         if (material.wrap == FurnitureData.WrapMode.REPEAT) {
-            x += (int) (center.x += center.y);
-            y += (int) (center.z += center.y);
+            x += (int) (center.x + center.y);
+            y += (int) (center.z + center.y);
         }
 
         // The backing image contains every animation frame, while these are the dimensions of one frame.

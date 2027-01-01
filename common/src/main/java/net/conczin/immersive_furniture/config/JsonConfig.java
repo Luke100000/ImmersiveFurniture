@@ -2,6 +2,8 @@ package net.conczin.immersive_furniture.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -43,10 +45,11 @@ public class JsonConfig {
         if (getConfigFile(name).exists()) {
             try (FileReader reader = new FileReader(getConfigFile(name))) {
                 Gson gson = new GsonBuilder().setPrettyPrinting().create();
-                T config = gson.fromJson(reader, jsonClass);
-                if (config.version != config.getVersion()) {
-                    config = defaultConfig;
-                }
+                // Gson leaves missing fields empty here, so the stored values are laid over the defaults
+                JsonObject json = gson.toJsonTree(defaultConfig).getAsJsonObject();
+                JsonParser.parseReader(reader).getAsJsonObject().entrySet()
+                        .forEach(entry -> json.add(entry.getKey(), entry.getValue()));
+                T config = gson.fromJson(json, jsonClass);
                 config.save();
                 return config;
             } catch (Exception e) {

@@ -10,12 +10,12 @@ import net.minecraft.resources.Identifier;
 public class LegacyImageButton extends ImageButton {
     private static final Component EMPTY = Component.literal("");
 
-    private final Identifier resourceLocation;
-    private final int xTexStart;
-    private final int yTexStart;
-    private final int yDiffTex;
-    private final int textureWidth;
-    private final int textureHeight;
+    protected final Identifier resourceLocation;
+    protected final int xTexStart;
+    protected final int yTexStart;
+    protected final int yDiffTex;
+    protected final int textureWidth;
+    protected final int textureHeight;
 
     public LegacyImageButton(int x, int y, int width, int height, int xTexStart, int yTexStart, int yDiffTex, Identifier resourceLocation, int textureWidth, int textureHeight, OnPress onPress) {
         this(x, y, width, height, xTexStart, yTexStart, yDiffTex, resourceLocation, textureWidth, textureHeight, onPress, EMPTY);

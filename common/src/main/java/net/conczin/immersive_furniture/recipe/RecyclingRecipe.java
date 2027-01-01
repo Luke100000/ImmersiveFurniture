@@ -2,6 +2,7 @@ package net.conczin.immersive_furniture.recipe;
 
 import com.mojang.serialization.MapCodec;
 import net.conczin.immersive_furniture.item.FurnitureItem;
+import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
@@ -21,7 +22,7 @@ public class RecyclingRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingInput input, Level level) {
-        boolean hasFurniture = false;
+        int furniture = 0;
         for (int j = 0; j < input.size(); j++) {
             ItemStack itemstack = input.getItem(j);
             if (itemstack.isEmpty()) {
@@ -30,13 +31,31 @@ public class RecyclingRecipe extends CustomRecipe {
             if (!itemstack.is(FURNITURE)) {
                 return false;
             }
-            hasFurniture = true;
+            furniture++;
         }
-        return hasFurniture;
+        return furniture > 0 && countMaterials(input) <= (furniture + 1) * CRAFTING_MATERIAL.getDefaultMaxStackSize();
     }
 
     @Override
     public ItemStack assemble(CraftingInput input) {
+        return new ItemStack(CRAFTING_MATERIAL, Math.min(countMaterials(input), CRAFTING_MATERIAL.getDefaultMaxStackSize()));
+    }
+
+    @Override
+    public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        NonNullList<ItemStack> remaining = NonNullList.withSize(input.size(), ItemStack.EMPTY);
+        int stackSize = CRAFTING_MATERIAL.getDefaultMaxStackSize();
+        int overflow = countMaterials(input) - stackSize;
+        for (int j = 0; j < input.size() && overflow > 0; j++) {
+            if (input.getItem(j).is(FURNITURE)) {
+                remaining.set(j, new ItemStack(CRAFTING_MATERIAL, Math.min(overflow, stackSize)));
+                overflow -= stackSize;
+            }
+        }
+        return remaining;
+    }
+
+    private static int countMaterials(CraftingInput input) {
         int amount = 0;
         for (int j = 0; j < input.size(); j++) {
             ItemStack itemstack = input.getItem(j);
@@ -44,7 +63,7 @@ public class RecyclingRecipe extends CustomRecipe {
                 amount += FurnitureItem.getData(itemstack).getCost();
             }
         }
-        return new ItemStack(CRAFTING_MATERIAL, amount);
+        return amount;
     }
 
     @Override

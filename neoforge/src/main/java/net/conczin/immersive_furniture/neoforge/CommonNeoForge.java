@@ -1,6 +1,7 @@
 package net.conczin.immersive_furniture.neoforge;
 
 import net.conczin.immersive_furniture.Common;
+import net.conczin.immersive_furniture.InteractionManager;
 import net.conczin.immersive_furniture.Sounds;
 import net.conczin.immersive_furniture.block.Blocks;
 import net.conczin.immersive_furniture.block.entity.BlockEntityTypes;
@@ -16,15 +17,20 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.TriState;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -75,6 +81,16 @@ public final class CommonNeoForge {
         }
     }
 
+    static {
+        Common.loader = "neoforge";
+        Common.modVersion = ModList.get().getModFileById(Common.MOD_ID).versionString();
+
+        Common.leftClickCheck = (player, pos, face) -> {
+            var event = CommonHooks.onLeftClickBlock(player, pos, face, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+            return !event.isCanceled() && event.getUseItem() != TriState.FALSE;
+        };
+    }
+
     @SubscribeEvent
     public static void registerNetwork(final RegisterPayloadHandlersEvent event) {
         Network.register(new NeoForgeRegistrar(event.registrar("1")));
@@ -95,6 +111,13 @@ public final class CommonNeoForge {
     @SubscribeEvent
     public static void onServerAboutToStart(ServerAboutToStartEvent event) {
         FurnitureDataManager.setWorldRoot(event.getServer().getWorldPath(LevelResource.ROOT));
+    }
+
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            InteractionManager.INSTANCE.sendPose(event.getTarget(), player);
+        }
     }
 
     @SubscribeEvent

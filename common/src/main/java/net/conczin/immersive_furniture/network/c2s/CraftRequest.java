@@ -33,7 +33,7 @@ public record CraftRequest(FurnitureData data, boolean shift) implements Immersi
 
     @Override
     public void handle(Player e) {
-        if (!isValid(data)) return;
+        if (!data.isWithinLimits()) return;
         if (!e.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(Config.getInstance().requiredCraftingPermissionLevel)))) {
             e.sendOverlayMessage(Component.translatable("immersive_furniture.no_permission"));
             return;
@@ -45,7 +45,7 @@ public record CraftRequest(FurnitureData data, boolean shift) implements Immersi
         if (e.isCreative()) available = Integer.MAX_VALUE;
 
         int amount = 1;
-        if (shift) amount = Math.min(available / cost, 64);
+        if (shift) amount = cost > 0 ? Math.min(available / cost, 64) : 64;
         if (amount == 0) return;
 
         if (available < cost * amount) {
@@ -71,10 +71,6 @@ public record CraftRequest(FurnitureData data, boolean shift) implements Immersi
                 );
             }
         }
-    }
-
-    private static boolean isValid(FurnitureData data) {
-        return data != null;
     }
 
     private static boolean isValidItem(ItemStack stack) {

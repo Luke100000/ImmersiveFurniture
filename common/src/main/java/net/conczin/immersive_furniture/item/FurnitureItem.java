@@ -56,17 +56,6 @@ public class FurnitureItem extends BlockItem {
         return stack.getOrDefault(FURNITURE, FurnitureData.EMPTY);
     }
 
-    public static boolean isEqual(ItemStack first, ItemStack second) {
-        if (first == second) return true;
-        if (!getData(first).getHash().equals(getData(second).getHash())) return false;
-        if (!first.getComponents().keySet().equals(second.getComponents().keySet())) return false;
-
-        for (DataComponentType<?> type : first.getComponents().keySet()) {
-            if (type != FURNITURE && !Objects.equals(first.getComponents().get(type), second.getComponents().get(type))) return false;
-        }
-        return true;
-    }
-
     public static void setData(ItemStack stack, FurnitureData data) {
         stack.set(FURNITURE, data);
     }
@@ -186,6 +175,8 @@ public class FurnitureItem extends BlockItem {
         int identifier = -1;
         ItemStack stack = context.getItemInHand();
         FurnitureData data = FurnitureItem.getData(stack);
+        if (!data.isWithinLimits()) return null;
+
         if (!data.requiresBlockEntity() && context.getLevel() instanceof ServerLevel level) {
             int from = data.lightLevel > 0 ? LightFurnitureBlock.IDENTIFIER_OFFSET : 0;
             int size = data.lightLevel > 0 ? LightFurnitureBlock.IDENTIFIER_COUNT : FurnitureBlock.IDENTIFIER_COUNT;

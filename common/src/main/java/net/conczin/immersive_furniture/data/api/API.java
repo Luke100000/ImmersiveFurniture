@@ -7,6 +7,7 @@ import net.conczin.immersive_furniture.config.Config;
 import net.conczin.immersive_furniture.data.api.responses.ErrorResponse;
 import net.conczin.immersive_furniture.data.api.responses.Response;
 import net.conczin.immersive_furniture.data.api.responses.SuccessResponse;
+import net.minecraft.SharedConstants;
 import org.apache.commons.io.IOUtils;
 
 import java.io.IOException;
@@ -21,10 +22,25 @@ import java.util.zip.GZIPInputStream;
 public class API {
     private static final Gson gson = new Gson();
     private static final int TIMEOUT_MS = 10000;
-    private static final String USER_AGENT = "ImmersiveFurniture";
 
     public enum HttpMethod {
         POST, GET, DELETE, PUT
+    }
+
+    private static String userAgent() {
+        return "ImmersiveFurniture/%s (%s) Minecraft/%s Java/%s".formatted(
+                Common.modVersion,
+                Common.loader,
+                SharedConstants.getCurrentVersion().name(),
+                System.getProperty("java.version"));
+    }
+
+    public static String contentMeta() {
+        return gson.toJson(Map.of(
+                "mod", Common.modVersion,
+                "minecraft", SharedConstants.getCurrentVersion().name(),
+                "loader", Common.loader
+        ));
     }
 
     public static Response request(HttpMethod httpMethod, String url) {
@@ -61,7 +77,7 @@ public class API {
             con.setRequestProperty("Content-Type", "application/json");
             con.setRequestProperty("Accept-Encoding", "gzip");
             con.setRequestProperty("Accept", "application/json");
-            con.setRequestProperty("User-Agent", USER_AGENT);
+            con.setRequestProperty("User-Agent", userAgent());
 
             // Authenticate
             if (Auth.hasToken()) {
