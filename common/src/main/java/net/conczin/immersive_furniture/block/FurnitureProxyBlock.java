@@ -18,6 +18,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -198,14 +200,34 @@ public class FurnitureProxyBlock extends Block implements SimpleWaterloggedBlock
             ticks.scheduleTick(currentPos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
 
-        // Check if the base block exists, if not, remove this proxy
-        BlockPos basePos = getBasePos(state, currentPos);
-        BlockState baseState = getLoadedBlockState(level, basePos);
-        if (baseState != null && !(baseState.getBlock() instanceof BaseFurnitureBlock)) {
-            return state.getFluidState().createLegacyBlock();
+        // Structure templates place the base after its parts, so only check a tick later
+        if (isOrphan(state, level, currentPos)) {
+            ticks.scheduleTick(currentPos, this, 1);
         }
 
         return super.updateShape(state, level, ticks, currentPos, facing, facingPos, facingState, random);
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (isOrphan(state, level, pos)) {
+            level.removeBlock(pos, false);
+        }
+    }
+
+    private boolean isOrphan(BlockState state, LevelReader level, BlockPos pos) {
+        BlockState baseState = getLoadedBlockState(level, getBasePos(state, pos));
+        return baseState != null && !(baseState.getBlock() instanceof BaseFurnitureBlock);
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
