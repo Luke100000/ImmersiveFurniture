@@ -7,6 +7,7 @@
 * Fixed furniture not dropping from explosions
 * Fixed explosions leaving parts of large furniture behind
 * Fixed structure blocks and templates only copying one block of large furniture
+* Fixed a server crash with Sable
 * Fixed furniture beds setting the spawn where beds don't work
 * Fixed large furniture not being waterlogged
 * Fixed recycling creating oversized stacks which got lost
