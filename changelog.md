@@ -1,6 +1,7 @@
 # 0.6.2
 
 * Fixed short freezes when new furniture comes into view
+* Furniture atlas space is reused once furniture is no longer loaded
 
 # 0.6.1
 

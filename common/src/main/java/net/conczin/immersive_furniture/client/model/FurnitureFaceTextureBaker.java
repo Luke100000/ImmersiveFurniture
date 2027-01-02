@@ -107,7 +107,7 @@ final class FurnitureFaceTextureBaker {
         }
 
         padTexture(pixels, dimensions, quad);
-        atlas.setDirty();
+        atlas.setDirty(quad);
         if (storeTextures && !useBaked) {
             element.bakedTextures.put(direction, state, baked);
             element.bakedTextures.setSize(element.getSize());

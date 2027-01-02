@@ -11,8 +11,9 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 
+import java.util.Set;
+
 public class AtlasSprite {
-    private static int lastBakedAtlasId = -1;
     private static SpriteContents lastBakedSpriteContents;
 
     public static void syncBakedAtlas() {
@@ -33,45 +34,43 @@ public class AtlasSprite {
             return;
         }
 
-        // Check if sync is required
-        int atlasId = DynamicAtlas.BAKED.getLastStateId();
-        if (atlasId == lastBakedAtlasId && sprite.contents() == lastBakedSpriteContents) {
-            return;
-        }
-
         NativeImage source = DynamicAtlas.BAKED.getPixels();
         if (source == null) return;
 
-        SpriteContents contents = sprite.contents();
-        NativeImage[] content = ((SpriteContentsAccessor) contents).getMipLevelData();
-
-        // Copy the main image
-        copyRect(source, content[0], 0, 0, contents.width(), contents.height());
-
-        // Create mipmaps
-        for (int i = 1; i < content.length; ++i) {
-            mipTheMap(content[i - 1], content[i], 0, 0, contents.width() >> i, contents.height() >> i);
+        // The block atlas got rebuilt, sync everything
+        Set<Integer> dirtyTiles = DynamicAtlas.BAKED.dirtyTiles;
+        int tilesPerRow = DynamicAtlas.BAKED.getSize() / DynamicAtlas.TILE_SIZE;
+        if (sprite.contents() != lastBakedSpriteContents) {
+            for (int tile = 0; tile < tilesPerRow * tilesPerRow; tile++) dirtyTiles.add(tile);
+            lastBakedSpriteContents = sprite.contents();
         }
+        if (dirtyTiles.isEmpty()) return;
 
-        // Upload
         Minecraft.getInstance().getTextureManager().getTexture(InventoryMenu.BLOCK_ATLAS).bind();
-        upload(sprite.getX(), sprite.getY(), contents.width(), contents.height(), content);
-
-        lastBakedAtlasId = atlasId;
-        lastBakedSpriteContents = sprite.contents();
-    }
-
-    private static void upload(int x, int y, int width, int height, NativeImage[] atlasData) {
-        for (int i = 0; i < atlasData.length; ++i) {
-            atlasData[i].upload(i, x >> i, y >> i, 0, 0, width >> i, height >> i, atlasData.length > 1, false);
+        for (int tile : dirtyTiles) {
+            // Remove first, so a bake finishing during the copy marks it again
+            dirtyTiles.remove(tile);
+            syncTile(source, sprite, tile % tilesPerRow * DynamicAtlas.TILE_SIZE, tile / tilesPerRow * DynamicAtlas.TILE_SIZE);
         }
     }
 
-    private static void copyRect(NativeImage source, NativeImage destination, int xTo, int yTo, int width, int height) {
-        for (int i = 0; i < height; ++i) {
-            for (int j = 0; j < width; ++j) {
-                int m = source.getPixelRGBA(j, i);
-                destination.setPixelRGBA(xTo + j, yTo + i, m);
+    private static void syncTile(NativeImage source, TextureAtlasSprite sprite, int x, int y) {
+        NativeImage[] content = ((SpriteContentsAccessor) sprite.contents()).getMipLevelData();
+        for (int i = 0; i < content.length; ++i) {
+            int size = DynamicAtlas.TILE_SIZE >> i;
+            if (i == 0) {
+                copyRect(source, content[0], x, y, size, size);
+            } else {
+                mipTheMap(content[i - 1], content[i], x >> i, y >> i, size, size);
+            }
+            content[i].upload(i, (sprite.getX() + x) >> i, (sprite.getY() + y) >> i, x >> i, y >> i, size, size, content.length > 1, false);
+        }
+    }
+
+    private static void copyRect(NativeImage source, NativeImage destination, int x, int y, int width, int height) {
+        for (int i = y; i < y + height; ++i) {
+            for (int j = x; j < x + width; ++j) {
+                destination.setPixelRGBA(j, i, source.getPixelRGBA(j, i));
             }
         }
     }
@@ -90,16 +89,16 @@ public class AtlasSprite {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    private static void mipTheMap(NativeImage source, NativeImage destination, int xTo, int yTo, int width, int height) {
-        for (int i = 0; i < height; ++i) {
-            for (int j = 0; j < width; ++j) {
+    private static void mipTheMap(NativeImage source, NativeImage destination, int x, int y, int width, int height) {
+        for (int i = y; i < y + height; ++i) {
+            for (int j = x; j < x + width; ++j) {
                 int m = blend(
                         source.getPixelRGBA(j * 2, i * 2),
                         source.getPixelRGBA(j * 2 + 1, i * 2),
                         source.getPixelRGBA(j * 2, i * 2 + 1),
                         source.getPixelRGBA(j * 2 + 1, i * 2 + 1)
                 );
-                destination.setPixelRGBA(xTo + j, yTo + i, m);
+                destination.setPixelRGBA(j, i, m);
             }
         }
     }
