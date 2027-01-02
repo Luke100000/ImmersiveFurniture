@@ -10,6 +10,7 @@ import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.conczin.immersive_furniture.network.ClientHandlerImpl;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -58,6 +59,13 @@ public class Client {
     }
 
     private static void refreshAtlasIfFull() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !DynamicAtlas.BAKED.isFull() || level.getGameTime() % 20 != 0) return;
+
+        // Reuse the space of unloaded furniture first, repacking has to re-render all chunks
+        if (DynamicAtlas.BAKED.freeUnused(level.getChunkSource())) return;
+        if (DynamicAtlas.BAKED.needsRepack()) refreshAtlas();
+
         Config config = Config.getInstance();
         if (!DynamicAtlas.BAKED.isFull() || config.disableAtlasRefreshes || atlasRefreshPromptShown) {
             return;

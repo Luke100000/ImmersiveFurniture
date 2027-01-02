@@ -27,6 +27,7 @@ public class FurnitureBakedModelWrapper implements BakedModel {
         if (status.data() != null) {
             int yRot = (int) state.getValue(BaseFurnitureBlock.FACING).getOpposite().toYRot();
             boolean active = state.getValue(BaseFurnitureBlock.ACTIVE);
+            DynamicAtlas.BAKED.addPlacement(status.data().getHash(), pos);
             return FurnitureModelBaker.getModel(status.data(), status.data().getHash(), DynamicAtlas.BAKED, yRot, active ? 1 : 0, false);
         } else if (!status.done()) {
             // Schedule a re-render
