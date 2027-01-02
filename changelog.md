@@ -1,3 +1,7 @@
+# 0.6.2
+
+* Fixed short freezes when new furniture comes into view
+
 # 0.6.1
 
 * Set UserAgent and tell the library what mod version was used for upload

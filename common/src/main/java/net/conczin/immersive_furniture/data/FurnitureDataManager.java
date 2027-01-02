@@ -8,6 +8,7 @@ import net.conczin.immersive_furniture.data.api.responses.Response;
 import net.conczin.immersive_furniture.network.Network;
 import net.conczin.immersive_furniture.network.c2s.FurnitureDataRequest;
 import net.minecraft.ReportedException;
+import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
@@ -119,15 +120,29 @@ public class FurnitureDataManager {
     public static void save(FurnitureData data, ResourceLocation id) {
         if (!isValidId(id)) return;
 
-        File cache = getFile(id);
-        try {
-            NbtIo.writeCompressed(data.toTag(), cache);
-        } catch (IOException e) {
-            Common.logger.error("Failed to save local file: {}", cache.getPath(), e);
-        }
+        writeFile(data.toTag(), id);
 
         // Keep the model available even if caching fails.
         DATA.put(id, data);
+    }
+
+    // Caches furniture received from the server, without letting the render thread wait for the disk
+    public static void saveCachedData(FurnitureData data, String hash) {
+        ResourceLocation id = new ResourceLocation("cache", hash);
+        if (!isValidId(id)) return;
+
+        DATA.put(id, data);
+        CompoundTag tag = data.toTag();
+        Util.ioPool().execute(() -> writeFile(tag, id));
+    }
+
+    private static void writeFile(CompoundTag tag, ResourceLocation id) {
+        File cache = getFile(id);
+        try {
+            NbtIo.writeCompressed(tag, cache);
+        } catch (IOException e) {
+            Common.logger.error("Failed to save local file: {}", cache.getPath(), e);
+        }
     }
 
     /**

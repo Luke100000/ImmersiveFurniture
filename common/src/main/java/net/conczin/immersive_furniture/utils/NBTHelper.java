@@ -136,6 +136,8 @@ public class NBTHelper {
      * @return The enum value, or the default value if the key doesn't exist
      */
     public static <E extends Enum<E>> E getEnum(CompoundTag tag, Class<E> enumClass, String key, E defaultValue) {
+        // Most elements omit most enums, and throwing for each is slow
+        if (!tag.contains(key)) return defaultValue;
         try {
             return Enum.valueOf(enumClass, tag.getString(key).toUpperCase());
         } catch (IllegalArgumentException | NullPointerException e) {
