@@ -148,22 +148,38 @@ public class DynamicAtlas extends DynamicTexture {
     void free(List<Quad> freed) {
         for (Quad quad : freed) {
             allocated -= quad.w * quad.h;
-            addFreeQuad(quad);
         }
+        quads.addAll(freed);
+        mergeFreeQuads();
     }
 
-    // Merges with neighbors sharing a full edge, so large faces keep fitting
-    private void addFreeQuad(Quad a) {
-        for (Quad b : quads) {
-            boolean row = a.y == b.y && a.h == b.h && (a.x + a.w == b.x || b.x + b.w == a.x);
-            boolean column = a.x == b.x && a.w == b.w && (a.y + a.h == b.y || b.y + b.h == a.y);
-            if (row || column) {
-                quads.remove(b);
-                addFreeQuad(new Quad(Math.min(a.x, b.x), Math.min(a.y, b.y), row ? a.w + b.w : a.w, row ? a.h : a.h + b.h));
-                return;
+    // Merges neighbors sharing a full edge, so large faces keep fitting
+    private void mergeFreeQuads() {
+        int count;
+        do {
+            count = quads.size();
+            mergeRows();
+            // Columns are rows of the transposed atlas
+            quads.replaceAll(Quad::transposed);
+            mergeRows();
+            quads.replaceAll(Quad::transposed);
+        } while (quads.size() < count);
+    }
+
+    private void mergeRows() {
+        quads.sort(Comparator.comparingInt(Quad::y).thenComparingInt(Quad::h).thenComparingInt(Quad::x));
+        List<Quad> merged = new LinkedList<>();
+        Quad last = null;
+        for (Quad quad : quads) {
+            if (last != null && last.y == quad.y && last.h == quad.h && last.x + last.w == quad.x) {
+                last = new Quad(last.x, last.y, last.w + quad.w, last.h);
+            } else {
+                if (last != null) merged.add(last);
+                last = quad;
             }
         }
-        quads.add(a);
+        if (last != null) merged.add(last);
+        quads = merged;
     }
 
     public void addPlacement(String hash, BlockPos pos) {
@@ -189,9 +205,11 @@ public class DynamicAtlas extends DynamicTexture {
                 if (!fragmented) tooSmall = true;
                 return false;
             }
-            unused.forEach(hash -> free(knownFurniture.remove(hash).quads));
+            free(unused.stream().flatMap(hash -> knownFurniture.remove(hash).quads.stream()).toList());
             full = false;
             fragmented = true;
+            // Whatever did not fit before is mostly gone, repacking may help again
+            if (getUsage() < 0.5f) tooSmall = false;
 
             placements.forEach((hash, positions) -> {
                 if (!knownFurniture.containsKey(hash)) positions.forEach(DelayedFurnitureRenderer.INSTANCE::delayRendering);
@@ -264,5 +282,8 @@ public class DynamicAtlas extends DynamicTexture {
     }
 
     public record Quad(int x, int y, int w, int h) {
+        Quad transposed() {
+            return new Quad(y, x, h, w);
+        }
     }
 }
