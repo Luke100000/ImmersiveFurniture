@@ -27,6 +27,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
@@ -440,6 +441,9 @@ public abstract class BaseFurnitureBlock extends Block implements SimpleWaterlog
     }
 
     private VoxelShape getOffsetShape(BlockState state, BlockGetter level, BlockPos pos) {
+        // Sable asks at the ZERO placeholder, reading the world there loads that chunk and can crash the server
+        if (pos == BlockPos.ZERO) level = EmptyBlockGetter.INSTANCE;
+
         FurnitureData data = getData(state, level, pos);
         if (data == null) {
             return null;
