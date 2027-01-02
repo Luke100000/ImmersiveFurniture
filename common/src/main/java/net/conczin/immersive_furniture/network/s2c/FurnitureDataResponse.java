@@ -5,7 +5,6 @@ import net.conczin.immersive_furniture.data.FurnitureDataManager;
 import net.conczin.immersive_furniture.network.ImmersivePayload;
 import net.conczin.immersive_furniture.utils.Utils;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 public record FurnitureDataResponse(String hash, FurnitureData data) implements ImmersivePayload {
@@ -21,6 +20,6 @@ public record FurnitureDataResponse(String hash, FurnitureData data) implements 
 
     @Override
     public void handle(Player e) {
-        FurnitureDataManager.save(data, new ResourceLocation("cache", hash));
+        FurnitureDataManager.saveCachedData(data, hash);
     }
 }

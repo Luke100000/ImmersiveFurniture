@@ -3,6 +3,7 @@
 * Set UserAgent and tell the library what mod version was used for upload
 * Fixed crashes and exploits from invalid furniture data
 * Fixed the mallet ignoring protection mods
+* Fixed short freezes when new furniture comes into view
 * Fixed other players not seeing sleeping poses
 * Fixed furniture not dropping from explosions
 * Fixed explosions leaving parts of large furniture behind
